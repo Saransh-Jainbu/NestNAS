@@ -195,6 +195,61 @@ h3 { font-size: 1.05rem; }
   .footer .cols { grid-template-columns: 1fr 1fr; }
 }
 @media (max-width: 640px) {
+  body { font-size: 15px; }
+  h1 { font-size: 2rem; letter-spacing: -0.03em; }
+  h2 { font-size: 1.45rem; }
+  .wrap { padding: 0 18px; }
+  .lead, .lead.sm { font-size: 0.98rem; margin-top: 12px; }
+  .eyebrow { font-size: 0.72rem; margin-bottom: 10px; }
+  .hero { padding-top: 32px; padding-bottom: 28px; gap: 28px; }
+  .hero h1 { max-width: none; }
+  .dlbtn .row, .page-head .dlbtn .row { margin-top: 20px; gap: 8px; }
+  .dlbtn .row .btn { flex: 1; justify-content: center; }
+  .btn.lg { height: 44px; padding: 0 14px; font-size: 0.93rem; }
+  .shot { border-radius: 10px; }
+  .platforms { padding-top: 14px; padding-bottom: 14px; gap: 4px 12px; font-size: 0.82rem; max-width: calc(100% - 36px); }
+  .section { padding-top: 48px; }
+  .section.tight { padding-top: 24px; }
+  .section-head { margin-bottom: 16px; gap: 8px; }
+  .page-head, .page-head.compact { padding-top: 32px; }
+  .page-head.compact h1 { font-size: 1.75rem; }
+  .h-sm { font-size: 1.15rem; margin-bottom: 8px; }
+  .more { margin-top: 14px; font-size: 0.93rem; }
+  .row { margin-top: 18px; }
+
+  /* card grids become one compact list */
+  .grid3, .grid4, .grid3.mt { grid-template-columns: 1fr; gap: 0; border: 1px solid var(--line); border-radius: 12px; overflow: hidden; margin-top: 0; }
+  .grid4 { margin-top: 0; }
+  .card { display: grid; grid-template-columns: 30px 1fr; column-gap: 12px; padding: 14px; border: 0; border-radius: 0; }
+  .card + .card { border-top: 1px solid var(--line); }
+  .card .ico { width: 30px; height: 30px; border-radius: 8px; grid-row: span 2; }
+  .card .ico svg { width: 16px; height: 16px; }
+  .card h3 { margin: 4px 0 2px; font-size: 0.95rem; }
+  .card p { font-size: 0.88rem; line-height: 1.5; }
+
+  .split { gap: 20px; }
+  .ticks { gap: 0; border: 1px solid var(--line); border-radius: 12px; overflow: hidden; }
+  .ticks li { border: 0; border-radius: 0; padding: 12px 14px; font-size: 0.88rem; gap: 12px; }
+  .ticks li + li { border-top: 1px solid var(--line); }
+  .ticks li svg { width: 18px; height: 18px; margin-top: 1px; }
+  .stats div { padding: 14px; }
+  .stats dt { font-size: 1.3rem; }
+  .stats dd { font-size: 0.82rem; }
+  .steps { gap: 0; }
+  .steps li { display: grid; grid-template-columns: 28px 1fr; column-gap: 12px; padding: 12px 0; }
+  .steps span { grid-row: span 2; width: 24px; height: 24px; font-size: 0.78rem; }
+  .steps h3 { margin: 1px 0 2px; font-size: 0.95rem; }
+  .steps p { font-size: 0.88rem; }
+  .cta { padding-top: 56px; }
+  .gallery { gap: 12px; }
+  .limits div { padding: 12px 14px; }
+  .limits dd { font-size: 0.88rem; }
+  .footer { margin-top: 56px; padding: 32px 0 24px; font-size: 0.88rem; }
+  .footer .cols { gap: 20px; }
+  .footer .cols > div:first-child { grid-column: 1 / -1; }
+  .legal { margin-top: 24px; padding-top: 16px; font-size: 0.8rem; }
+  .dl-section { padding-top: 32px; }
+  .box { padding: 14px; }
   .bar { gap: 10px; }
   .header .wrap { padding: 0 16px; }
   .header nav { gap: 0; }
