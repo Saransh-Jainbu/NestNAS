@@ -227,6 +227,12 @@ h3 { font-size: 1.05rem; }
   .card h3 { margin: 4px 0 2px; font-size: 0.95rem; }
   .card p { font-size: 0.88rem; line-height: 1.5; }
 
+  .grid3.flat, .grid4.flat, .grid3.mt.flat { border: 0; border-radius: 0; overflow: visible; }
+  .flat .card { background: none; padding: 10px 0; grid-template-columns: 22px 1fr; column-gap: 10px; }
+  .flat .card + .card { border-top: 1px solid var(--line); }
+  .flat .card .ico { width: 22px; height: 22px; background: none; border: 0; border-radius: 0; justify-content: flex-start; }
+  .flat .card h3 { margin: 1px 0 1px; font-size: 0.92rem; }
+  .flat .card p { font-size: 0.84rem; }
   .split { gap: 20px; }
   .ticks { gap: 0; border: 1px solid var(--line); border-radius: 12px; overflow: hidden; }
   .ticks li { border: 0; border-radius: 0; padding: 12px 14px; font-size: 0.88rem; gap: 12px; }
@@ -242,8 +248,10 @@ h3 { font-size: 1.05rem; }
   .steps p { font-size: 0.88rem; }
   .cta { padding-top: 56px; }
   .gallery { gap: 12px; }
-  .limits div { padding: 12px 14px; }
-  .limits dd { font-size: 0.88rem; }
+  .limits { border: 0; border-radius: 0; }
+  .limits div { padding: 10px 0; background: none; gap: 1px; }
+  .limits dt { font-size: 0.92rem; }
+  .limits dd { font-size: 0.84rem; line-height: 1.5; }
   .footer { margin-top: 56px; padding: 32px 0 24px; font-size: 0.88rem; }
   .footer .cols { gap: 20px; }
   .footer .cols > div:first-child { grid-column: 1 / -1; }

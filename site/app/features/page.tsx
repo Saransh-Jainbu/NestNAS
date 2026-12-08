@@ -14,36 +14,36 @@ const groups: { title: string; items: Item[] }[] = [
   {
     title: "Files",
     items: [
-      { icon: "drive", title: "Web file manager", text: "Upload, organise and preview files from any browser. Group by date, select many and download as a zip." },
-      { icon: "drive", title: "Network drive", text: "Open NestNAS in Finder, File Explorer or Linux file managers over WebDAV." },
-      { icon: "drive", title: "External drives", text: "Keep your files on a USB drive. Unplug it and plug it back in; NestNAS finds it again." },
-      { icon: "share", title: "Share links and trash", text: "Share a file with a link. Deleted files go to the trash first." },
+      { icon: "drive", title: "Web file manager", text: "Upload, preview and organise files from any browser." },
+      { icon: "drive", title: "Network drive", text: "Open your files in Finder or File Explorer." },
+      { icon: "drive", title: "External drives", text: "Store files on a USB drive. NestNAS finds it after a replug." },
+      { icon: "share", title: "Share links and trash", text: "Share with a link. Deleted files go to the trash first." },
     ],
   },
   {
     title: "Phones",
     items: [
-      { icon: "phone", title: "Android app", text: "Open NestNAS full screen, upload from the phone and save downloads to its Downloads folder." },
-      { icon: "qr", title: "QR code pairing", text: "Scan a code on the dashboard to connect a phone. No address to type." },
-      { icon: "photo", title: "Phone backup", text: "Copy photos and videos into dated folders. Duplicates are skipped and nothing is overwritten." },
-      { icon: "shield", title: "No browser warnings", text: "With a free DuckDNS name, NestNAS gets a Let's Encrypt certificate and renews it by itself." },
+      { icon: "phone", title: "Android app", text: "Full screen, with uploads and downloads on the phone." },
+      { icon: "qr", title: "QR code pairing", text: "Scan a code to connect a phone. No address to type." },
+      { icon: "photo", title: "Phone backup", text: "Copies only new photos and videos. Nothing is overwritten." },
+      { icon: "shield", title: "No browser warnings", text: "A free DuckDNS name gives a trusted certificate." },
     ],
   },
   {
     title: "Photos",
     items: [
-      { icon: "photo", title: "Gallery and viewer", text: "Thumbnails, a full-screen viewer with swipe, and video playback." },
-      { icon: "search", title: "Photo search", text: "Search for “beach at sunset” and find it. The model runs on your computer." },
-      { icon: "users", title: "People", text: "Photos are grouped by the faces in them. Name people and correct the groups." },
+      { icon: "photo", title: "Gallery and viewer", text: "Thumbnails, a full-screen viewer and video playback." },
+      { icon: "search", title: "Photo search", text: "Search by what is in a photo. Runs on your computer." },
+      { icon: "users", title: "People", text: "Photos grouped by face. Name and correct people." },
     ],
   },
   {
     title: "Keeping it safe",
     items: [
-      { icon: "lock", title: "Encryption at rest", text: "AES-256-GCM with a key per file, unlocked by your passphrase or a recovery key." },
-      { icon: "history", title: "Versions and snapshots", text: "Restore an older version of a file, or a folder as it was on an earlier day." },
-      { icon: "users", title: "Users and quotas", text: "Each person gets a private folder and a storage limit." },
-      { icon: "activity", title: "Health monitor", text: "Transfer speeds, drive space and temperature, and plain warnings when something needs attention." },
+      { icon: "lock", title: "Encryption at rest", text: "AES-256-GCM, a key per file, with a recovery key." },
+      { icon: "history", title: "Versions and snapshots", text: "Restore an older file, or a folder from an earlier day." },
+      { icon: "users", title: "Users and quotas", text: "A private folder and storage limit for each person." },
+      { icon: "activity", title: "Health monitor", text: "Speeds, drive space and temperature, with warnings." },
     ],
   },
 ];
@@ -59,7 +59,7 @@ export default function Features() {
       {groups.map((g) => (
         <section key={g.title} className="section tight wrap">
           <h2 className="h-sm">{g.title}</h2>
-          <div className={g.items.length === 3 ? "grid3 mt" : "grid4"}>
+          <div className={`${g.items.length === 3 ? "grid3 mt" : "grid4"} flat`}>
             {g.items.map((i) => (
               <article key={i.title} className="card">
                 <span className="ico"><Icon name={i.icon} /></span>
