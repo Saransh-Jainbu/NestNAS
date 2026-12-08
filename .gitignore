@@ -11,6 +11,17 @@
 .nestnas/
 config.json
 vault-auto.key
+*.pem
+*.p12
+*.pfx
+*.jks
+*.keystore
+*keystore-password*
+nestnas-android-signing/
+.env
+.env.*
+secrets/
+token*.txt
 
 # editors, OS, tools
 .DS_Store
