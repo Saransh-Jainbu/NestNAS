@@ -10,7 +10,7 @@ Please **do not open a public issue**. Report privately via GitHub's "Report a v
 
 NestNAS is designed for a **home LAN or a private overlay network (Tailscale)**.
 
-- Transit: every non-local connection uses TLS 1.3 (own name-constrained local CA, `internal/tlsutil`). Plain HTTP is bound to 127.0.0.1 only and rejects foreign Host headers. Devices must install the CA certificate once; verify its fingerprint (Connect & security tab) before trusting. **Do not port-forward NestNAS to the public internet**; use Tailscale for remote access.
+- Transit: every non-local connection uses TLS 1.3 (own name-constrained local CA, `internal/tlsutil`), with the post-quantum X25519MLKEM768 key exchange preferred and X25519 for older clients. Plain HTTP is bound to 127.0.0.1 only and rejects foreign Host headers. Devices must install the CA certificate once; verify its fingerprint (Connect & security tab) before trusting. **Do not port-forward NestNAS to the public internet**; use Tailscale for remote access.
 - Device setup: a plain-HTTP page (port 8081) serves only the public CA certificate/profile so new phones can bootstrap trust. It shows the certificate fingerprint to compare, since plain HTTP can be tampered with on a hostile network; use it only on a trusted network. Nothing private is reachable on that port.
 - At rest: file contents are encrypted with AES-256-GCM (per-file keys, chunked, authenticated), master key wrapped by a scrypt-derived passphrase key and a recovery key (`internal/vault`). Names, sizes and dates are not encrypted. The format has not been independently audited.
 - Passwords are PBKDF2-HMAC-SHA256 (200k iterations, per-user salt). Login attempts are rate-limited per IP.

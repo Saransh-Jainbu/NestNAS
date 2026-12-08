@@ -11,7 +11,7 @@ make smoke     # end-to-end test against a real server
 make build && ./nestnas
 ```
 
-Needs Go 1.18+. No other dependencies, and please keep it that way (see `AGENTS.md` for the hard constraints and security invariants).
+Needs Go 1.27+. No other dependencies, and please keep it that way (see `AGENTS.md` for the hard constraints and security invariants).
 
 ## Pull requests
 

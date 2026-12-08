@@ -252,8 +252,9 @@ func (m *Manager) leafFor(extra net.IP) (*tls.Certificate, error) {
 // TLSConfig returns a server config: TLS 1.3 only, with certificates issued on demand.
 func (m *Manager) TLSConfig() *tls.Config {
 	return &tls.Config{
-		MinVersion:       tls.VersionTLS13,
-		CurvePreferences: []tls.CurveID{tls.X25519, tls.CurveP256},
+		MinVersion: tls.VersionTLS13,
+		// Post-quantum key exchange first (ML-KEM hybrid), then the classic curves for older clients.
+		CurvePreferences: []tls.CurveID{tls.X25519MLKEM768, tls.X25519, tls.CurveP256},
 		GetCertificate: func(h *tls.ClientHelloInfo) (*tls.Certificate, error) {
 			if m.Override != nil {
 				if c := m.Override(h); c != nil {

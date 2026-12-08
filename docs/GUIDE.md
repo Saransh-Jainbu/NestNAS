@@ -44,7 +44,7 @@ Linux builds are fully static and run on any distribution. Phones and tablets do
 
 ### Build from source
 
-Go 1.18 or newer:
+Go 1.27 or newer:
 
 ```bash
 git clone https://github.com/Saransh-Jainbu/nestnas.git

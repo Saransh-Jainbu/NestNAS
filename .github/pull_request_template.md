@@ -8,5 +8,5 @@
 ## Not tested / caveats
 
 ## Checklist
-- [ ] Follows `AGENTS.md` (Go 1.18, stdlib only, security invariants)
+- [ ] Follows `AGENTS.md` (Go 1.27, stdlib only, security invariants)
 - [ ] README updated if user-visible

@@ -17,7 +17,7 @@ const principles = [
   {
     icon: "shield" as IconName,
     title: "Encrypted in transit",
-    text: "TLS 1.3 only, with a certificate limited to your home network.",
+    text: "TLS 1.3 with post-quantum key exchange, on your home network.",
   },
   {
     icon: "lock" as IconName,

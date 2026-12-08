@@ -121,6 +121,17 @@ func TestRealHandshakeTLS13Only(t *testing.T) {
 	if string(b) != "secure hello" || resp.TLS.Version != tls.VersionTLS13 {
 		t.Errorf("body %q, TLS version %x", b, resp.TLS.Version)
 	}
+	// Clients that support it get the post-quantum key exchange.
+	if resp.TLS.CurveID != tls.X25519MLKEM768 {
+		t.Errorf("key exchange %v, want X25519MLKEM768", resp.TLS.CurveID)
+	}
+	// A client without post-quantum support still connects with X25519.
+	classic := &http.Client{Transport: &http.Transport{TLSClientConfig: &tls.Config{RootCAs: pool(m), CurvePreferences: []tls.CurveID{tls.X25519}}}}
+	if r2, err := classic.Get(addr); err != nil {
+		t.Errorf("classic client failed: %v", err)
+	} else if r2.TLS.CurveID != tls.X25519 {
+		t.Errorf("classic client key exchange %v", r2.TLS.CurveID)
+	}
 	// An untrusting client (no CA installed) must be refused.
 	if _, err := http.Get(srv.URL); err == nil {
 		t.Error("a client that does not trust the CA must fail")

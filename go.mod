@@ -1,3 +1,3 @@
 module github.com/Saransh-Jainbu/nestnas
 
-go 1.18
+go 1.27
