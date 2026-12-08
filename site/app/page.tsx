@@ -45,7 +45,7 @@ export default function Home() {
             All features <Icon name="arrow" size={16} />
           </Link>
         </div>
-        <div className="grid3">
+        <div className="grid3 flat">
           {features.map((f) => (
             <article key={f.title} className="card">
               <span className="ico"><Icon name={f.icon} /></span>
