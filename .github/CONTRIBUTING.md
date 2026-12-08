@@ -2,36 +2,85 @@
 
 Thanks for helping! NestNAS's promise is **"anyone can turn a laptop into a NAS"**, so changes are judged by how well they serve non-technical users, and by safety.
 
+Read [`AGENTS.md`](../AGENTS.md) before changing server code: it lists the hard constraints (standard library only, no frontend build for the dashboard) and the security rules every change must keep.
+
 ## Setup
 
+You need:
+
+- [Go 1.27 or newer](https://go.dev/dl/) (check with `go version`; many Linux package managers ship an older one)
+- `git` and `make`
+- `curl`, `python3` and `openssl` for the end-to-end tests
+
 ```bash
-git clone <your fork> && cd nestnas
-make test      # vet + unit tests
-make smoke     # end-to-end test against a real server
-make build && ./nestnas
+git clone https://github.com/<your-username>/NestNAS.git
+cd NestNAS
+make test      # go vet + unit tests
+make smoke     # builds ./nestnas and runs the end-to-end tests twice (encryption off and on)
 ```
 
-Needs Go 1.27+. No other dependencies, and please keep it that way (see `AGENTS.md` for the hard constraints and security invariants).
+Both must pass before you change anything; if they don't, open an issue with the output.
+
+### Run your own copy
+
+Use a separate settings folder and ports, so you don't touch a NestNAS you already have installed:
+
+```bash
+make build
+./nestnas serve --home /tmp/nestnas-dev --port 18080 --tls-port 18443 --setup-port 18081
+```
+
+Open <http://localhost:18080> and create the first account. Delete `/tmp/nestnas-dev` to start over. The dashboard is one file, `internal/web/index.html`, embedded in the program: rebuild and restart after editing it.
+
+### Windows
+
+Use **Git Bash** (comes with [Git for Windows](https://git-scm.com/download/win)). If `make` is missing, run the commands it would:
+
+```bash
+go vet ./... && go test ./...
+go build -o nestnas.exe .
+./scripts/smoke.sh ./nestnas.exe
+SMOKE_ENCRYPT=1 ./scripts/smoke.sh ./nestnas.exe
+```
+
+### The other parts (only if your change touches them)
+
+| Part | Folder | Needs | Build |
+|---|---|---|---|
+| Desktop app | `desktop/` | Linux: `libgtk-3-dev libwebkit2gtk-4.0-dev`. Windows: WebView2 (built into Windows 10 and 11) | `make desktop` |
+| Android app | `android/` | JDK 17, Android SDK 34, Gradle 8.9 | `gradle -p android assembleDebug` |
+| Website | `site/` | Node.js 22 | `cd site && npm install && npm run dev` |
+
+CI builds all three on every pull request, so you can also rely on it.
 
 ## Pull requests
 
-1. Open an issue first for anything bigger than a small fix.
-2. Keep PRs focused. Include tests: unit tests for logic, a check in `scripts/smoke.sh` for new endpoints.
-3. `gofmt`, `go vet`, `make test`, `make smoke` must pass (CI runs them).
-4. User-visible change? Update `README.md`.
-5. Be honest in the PR description about what you could and could not test (other OSes, real phones, network drives).
+1. Comment on the issue first and wait to be assigned, so two people don't do the same work. For anything without an issue, open one before starting.
+2. Keep PRs focused: one issue per PR. Write `Fixes #123` in the description.
+3. Include tests: unit tests for logic, and a check in `scripts/smoke.sh` for new or changed endpoints.
+4. `gofmt`, `go vet`, `make test` and `make smoke` must pass (CI runs them on Linux and Windows).
+5. User-visible change? Update `README.md` or `docs/GUIDE.md`.
+6. Be honest in the PR description about what you could and could not test (other OSes, real phones, network drives). Add a screenshot for UI changes.
+
+## Winter of Code 2027
+
+NestNAS takes part in [Winter of Code 2027](https://www.winterofcode.xyz). Issues for it carry the **`woc-2027`** label, and each one states its difficulty level.
+
+- Comment on an issue to ask for it. Work on one assigned issue at a time.
+- If you have no activity on an assigned issue for 7 days, it may be given to someone else.
+- Questions go in the issue's comments, so others can learn from the answers.
+- AI tools are fine, but you must understand and have run everything you submit. PRs that don't build, or don't match the issue, are closed.
 
 ## Good first areas
 
-- A "forgot password" / reset command, and converting an existing NAS to encrypted storage
-- Public-CA HTTPS via Tailscale certificates (so devices don't need a certificate install)
-- Automatic phone backup (iOS Shortcuts with device passwords, or a native app)
-- Search, file versioning, sharing a folder between users
+Besides the labelled issues:
+
+- A terminal command to reset a forgotten password
+- Sharing a folder between users
 - macOS parity (health readings, real-device testing); Windows autostart and installer testing; a Windows desktop download
 - Translations, UI polish and accessibility
-- Packaging: `.deb`, Homebrew, winget
+- Packaging: Homebrew, winget
 
 ## Code of conduct
 
-
-Be kind and constructive. Assume good intent. No harassment.
+Be kind and constructive. Assume good intent. No harassment. See [`CODE_OF_CONDUCT.md`](CODE_OF_CONDUCT.md).
