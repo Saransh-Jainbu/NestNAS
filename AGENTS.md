@@ -70,7 +70,7 @@ scripts/                smoke.sh (end-to-end tests), make_icons.py (all logo fil
 docs/GUIDE.md           the user guide (install per device, phones, WebDAV, drives, security, limits)
 assets/brand/           logo source and generated logo files, social preview
 assets/screenshots/     README screenshots
-site/                   the website (nestnas.vercel.app), deployed by Vercel from main
+site/                   the website (nestnas.vercel.app): Next.js, static export, deployed by Vercel from main
 .github/                CI and release workflows, issue/PR templates, CONTRIBUTING, CODE_OF_CONDUCT
 ```
 
@@ -86,7 +86,7 @@ New server code goes in the file whose prefix matches its area; start a new pref
 
 - **Go 1.18 compatible** (`go.mod` says 1.18). No `atomic.Int64`, `errors.Join`, `slices`/`maps` packages, `min`/`max` builtins, `for range int`, generics-heavy code. `strings.Cut` and `os.ReadDir` are fine.
 - **Stdlib only in the root module.** Zero dependencies is a feature (tiny audit surface, trivial builds). The native desktop app lives in its own module `desktop/` (Wails v2.6.0, the newest release compatible with Go 1.18) and imports the core only through the public `pkg/app` package; `internal/` stays private. Never add Wails or other dependencies to the root `go.mod`.
-- **No separate frontend build.** UI stays vanilla JS in `internal/web/index.html`. No npm, no bundler.
+- **No separate frontend build.** The dashboard UI stays vanilla JS in `internal/web/index.html`. No npm, no bundler. (Only the website in `site/` uses npm and Next.js.)
 - **Beginner-first.** Any new feature must be usable from the web UI. Error messages are plain English, not Go errors.
 - Cross-platform: `GOOS=windows`/`darwin` must still compile (use build tags like `storage_disk_unix.go`/`storage_disk_windows.go`). Building macOS arm64 can fail on very old local Go toolchains; rely on CI for that target.
 

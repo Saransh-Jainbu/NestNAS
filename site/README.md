@@ -1,31 +1,33 @@
-# NestNAS landing page
+# NestNAS website
 
-The marketing site for NestNAS, deployed at <https://nestnas.vercel.app>.
+The product site, deployed at <https://nestnas.vercel.app>. Next.js (App Router) with a static export: every page is plain HTML at build time, and the only client-side code is the download button (it picks the file for the visitor's device) and the copy buttons.
 
-Plain HTML, CSS and a little JavaScript. There is no build step and no framework.
+## Pages
 
-## Preview locally
+| Path | File |
+|---|---|
+| `/` | `app/page.tsx` |
+| `/download` | `app/download/page.tsx` |
+| `/features` | `app/features/page.tsx` |
+| `/security` | `app/security/page.tsx` |
+
+Download links and file names live in `lib/site.ts`. They point at `releases/latest/download/<file>`, so a new release needs no change here unless a file is renamed.
+
+## Develop
 
 ```bash
 cd site
-python3 -m http.server 8000      # then open http://localhost:8000
+npm install
+npm run dev        # http://localhost:3000
+npm run build      # static site in out/
 ```
-
-- `?nosplash` skips the boot animation; `?static` also settles every animation (used for screenshots).
-- Honours `prefers-reduced-motion`.
 
 ## Deploy
 
-The folder deploys as-is to Vercel (`vercel.json` sets the security headers and caching):
-
-```bash
-cd site
-npx vercel deploy --prod
-```
+Vercel builds `site/` from `main` (`vercel.json` sets the framework, the security headers and the Search Console token rewrite). Pull requests get a preview deployment.
 
 ## Notes
 
-- **No third-party requests.** The fonts are self-hosted in `fonts/`, so visitors' browsers only talk to this site.
-- **Fonts** are licensed under the SIL Open Font License 1.1: [Fraunces](https://github.com/undercasetype/Fraunces), [Instrument Serif](https://github.com/Instrument/instrument-serif), [Geist and Geist Mono](https://github.com/vercel/geist-font).
-- `og.png` is the social-preview image (1200x630).
-- The numbers in the "Receipts" section (lines of Go, checks, binary size) come from the repository; update them when they change meaningfully.
+- **No third-party requests.** Fonts are self-hosted (`app/fonts/`, Geist and Geist Mono, SIL Open Font License 1.1), so visitors' browsers only talk to this site and GitHub when downloading.
+- Screenshots in `public/screenshots/` are copies of `assets/screenshots/`.
+- `public/og.png` is the social-preview image (1200x630).
