@@ -758,6 +758,10 @@ async function tabFiles() {
   $("sd").onclick = () => {
     const paths = [...state.sel];
     if (paths.length === 1 && !order.find(i => key(i) === paths[0]).dir) location.href = "/api/download?path=" + encodeURIComponent(paths[0]);
+    else if (/NestNASApp\//.test(navigator.userAgent)) {
+      // The Android app can't save a form POST as a download: fetch each item separately.
+      paths.forEach((p, n) => setTimeout(() => { location.href = (order.find(i => key(i) === p).dir ? "/api/zip?path=" : "/api/download?path=") + encodeURIComponent(p); }, n * 700));
+    }
     else { const f = document.createElement("form"); f.method = "POST"; f.action = "/api/zipmany"; f.style.display = "none"; paths.forEach(p => { const i = document.createElement("input"); i.type = "hidden"; i.name = "path"; i.value = p; f.appendChild(i); }); document.body.appendChild(f); f.submit(); f.remove(); }
   };
   $("smv").onclick = () => moveDialog([...state.sel]);
@@ -1369,10 +1373,11 @@ async function tabConnect() {
   const setupUrl = t.enabled && !tr.on && t.setup_urls && t.setup_urls[0];
   const qrImg = (u, label) => `<img class="qrimg" src="/api/qr?text=${encodeURIComponent(u)}" alt="QR code for ${esc(label)}" width="176" height="176">`;
   const qrCard = s.urls.length ? `<div class="card">${cardHead("wifi", "Connect a phone")}
-    <p class="small mute">Join the same Wi-Fi on the phone, then point its camera at ${setupUrl ? "these codes, in order" : "this code"}.</p>
+    <p class="small mute">Join the same Wi-Fi on the phone, then point its camera at ${setupUrl ? "the first two codes, in order" : "the first code"}. On Android you can use the app instead.</p>
     <div class="qrs">
       ${setupUrl ? `<div class="qr">${qrImg(setupUrl, "the setup page")}<div><b>1. Set up the phone</b><span>Once per phone. Installs NestNAS's certificate so the connection is trusted. On iPhone, open it in Safari.</span><code>${esc(setupUrl)}</code></div></div>` : ""}
       <div class="qr">${qrImg(addr, "NestNAS")}<div><b>${setupUrl ? "2. " : ""}Open NestNAS</b><span>${tr.on ? "Nothing to install: the address has a trusted certificate. " : ""}Sign in, then use Share → <i>Add to Home Screen</i> to keep it like an app.</span><code>${esc(addr)}</code></div></div>
+      ${t.enabled && t.fingerprint ? `<div class="qr">${qrImg("nestnas://connect?u=" + addr + "&fp=" + t.fingerprint.replace(/:/g, "").toLowerCase(), "the Android app")}<div><b>Android app</b><span>Instead of the browser: install the <a href="https://github.com/Saransh-Jainbu/NestNAS/releases/latest/download/NestNAS-android.apk">NestNAS app</a>, open it and tap <i>Scan QR code</i>. Nothing else to set up.</span></div></div>` : ""}
     </div></div>` : "";
   const trPill = tr.busy ? `<span class="pill">Working</span>` : tr.on ? `<span class="pill ok">On</span>` : tr.name ? `<span class="pill bad">Not ready</span>` : `<span class="pill">Off</span>`;
   const trCard = tr.available ? `<div class="card" id="trCard">${cardHead("check", "Open without warnings", trPill)}

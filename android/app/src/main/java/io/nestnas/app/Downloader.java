@@ -1,0 +1,71 @@
+package io.nestnas.app;
+
+import android.app.Activity;
+import android.content.ContentResolver;
+import android.content.ContentValues;
+import android.net.Uri;
+import android.provider.MediaStore;
+import android.webkit.CookieManager;
+import android.webkit.URLUtil;
+import android.widget.Toast;
+
+import java.io.InputStream;
+import java.io.OutputStream;
+import java.net.HttpURLConnection;
+import java.net.URL;
+import java.security.cert.X509Certificate;
+
+import javax.net.ssl.HttpsURLConnection;
+
+/** Saves NestNAS downloads to the phone's Downloads folder, with the signed-in session. */
+final class Downloader {
+    private Downloader() {}
+
+    static void start(Activity a, String url, String disposition, String mime, X509Certificate ca) {
+        if (url.startsWith("blob:") || url.startsWith("data:")) {
+            Toast.makeText(a, "Save this from NestNAS on your computer.", Toast.LENGTH_LONG).show();
+            return;
+        }
+        Toast.makeText(a, "Downloading…", Toast.LENGTH_SHORT).show();
+        new Thread(() -> {
+            String msg;
+            HttpURLConnection c = null;
+            try {
+                c = (HttpURLConnection) new URL(url).openConnection();
+                if (c instanceof HttpsURLConnection) ((HttpsURLConnection) c).setSSLSocketFactory(Trust.factory(ca));
+                String cookie = CookieManager.getInstance().getCookie(url);
+                if (cookie != null) c.setRequestProperty("Cookie", cookie);
+                c.setConnectTimeout(15000);
+                c.setReadTimeout(60000);
+                if (c.getResponseCode() != 200) throw new Exception("the NAS answered " + c.getResponseCode());
+                String cd = c.getHeaderField("Content-Disposition");
+                String type = c.getContentType() != null ? c.getContentType() : mime;
+                String name = URLUtil.guessFileName(url, cd != null ? cd : disposition, type);
+                ContentResolver r = a.getContentResolver();
+                ContentValues v = new ContentValues();
+                v.put(MediaStore.Downloads.DISPLAY_NAME, name);
+                if (type != null) v.put(MediaStore.Downloads.MIME_TYPE, type.split(";")[0]);
+                v.put(MediaStore.Downloads.IS_PENDING, 1);
+                Uri item = r.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, v);
+                if (item == null) throw new Exception("no space in Downloads");
+                try (InputStream in = c.getInputStream(); OutputStream out = r.openOutputStream(item)) {
+                    byte[] buf = new byte[64 * 1024];
+                    for (int n; (n = in.read(buf)) > 0; ) out.write(buf, 0, n);
+                } catch (Exception e) {
+                    r.delete(item, null, null);
+                    throw e;
+                }
+                v.clear();
+                v.put(MediaStore.Downloads.IS_PENDING, 0);
+                r.update(item, v, null, null);
+                msg = "Saved to Downloads: " + name;
+            } catch (Exception e) {
+                msg = "Download failed: " + e.getMessage();
+            } finally {
+                if (c != null) c.disconnect();
+            }
+            final String m = msg;
+            a.runOnUiThread(() -> Toast.makeText(a, m, Toast.LENGTH_LONG).show());
+        }).start();
+    }
+}
