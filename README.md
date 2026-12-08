@@ -20,6 +20,7 @@ NestNAS turns a laptop, an old PC or a Raspberry Pi into a home NAS. Your files 
 - **Image and video backup:** back up images and videos from any device over Wi-Fi. It skips what's already there and never overwrites.
 - **Photo search and people:** find photos by what's in them ("beach at sunset") and group them by face. All of it runs on your computer.
 - **Phones in seconds:** scan a QR code on the screen to connect a phone.
+- **Android app:** open NestNAS like any other app. Scan one QR code to pair, with no certificate to install.
 - **No browser warnings:** add a free [DuckDNS](https://www.duckdns.org) name and NestNAS gets a trusted Let's Encrypt certificate, so phones open it with a normal padlock and nothing to install.
 - **Encrypted:** AES-256 on the drive with one switch, and HTTPS (TLS 1.3) on your network.
 - **Never lose a file:** trash, file versions and daily snapshots you can restore from.
@@ -49,7 +50,7 @@ Then open **http://localhost:8080**. A two-minute setup asks for an admin name a
 
 Prefer a download? Get the file for your device from the [latest release](https://github.com/Saransh-Jainbu/nestnas/releases/latest): Windows, Mac (Apple silicon and Intel), Linux, Raspberry Pi, and a Linux desktop app. See the [guide](docs/GUIDE.md#install) for which file to pick.
 
-**On your phone:** scan the QR codes in **Connect & security**, then *Add to Home Screen*. With a free DuckDNS name there's no certificate to install. [Step-by-step](docs/GUIDE.md#connect-a-phone).
+**On your phone:** scan the QR codes in **Connect & security**, then *Add to Home Screen*. On Android you can install the [app](https://github.com/Saransh-Jainbu/NestNAS/releases/latest/download/NestNAS-android.apk) instead. With a free DuckDNS name there's no certificate to install. [Step-by-step](docs/GUIDE.md#connect-a-phone).
 
 ## FAQ
 

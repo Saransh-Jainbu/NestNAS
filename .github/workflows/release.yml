@@ -29,3 +29,29 @@ jobs:
       - run: cd dist && for f in *.deb; do sha256sum "$f" > "$f.sha256"; done
       - env: { GH_TOKEN: "${{ secrets.GITHUB_TOKEN }}" }
         run: gh release upload "$GITHUB_REF_NAME" dist/*.deb dist/*.deb.sha256
+  android:
+    needs: release
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: "17" }
+      - uses: gradle/actions/setup-gradle@v4
+        with: { gradle-version: "8.9" }
+      - name: Build the signed app
+        env:
+          KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_B64 }}
+          NESTNAS_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          NESTNAS_KEY_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          NESTNAS_KEY_ALIAS: nestnas
+        run: |
+          test -n "$KEYSTORE_B64" || { echo "The ANDROID_KEYSTORE_B64 secret is missing"; exit 1; }
+          echo "$KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/nestnas.jks"
+          export NESTNAS_KEYSTORE="$RUNNER_TEMP/nestnas.jks"
+          v="${GITHUB_REF_NAME#v}"; IFS=. read -r a b c <<< "$v"
+          export NESTNAS_VERSION_NAME="$v" NESTNAS_VERSION_CODE=$((a * 10000 + b * 100 + c))
+          gradle -p android assembleRelease --no-daemon
+          mkdir -p apk && cp android/app/build/outputs/apk/release/app-release.apk apk/NestNAS-android.apk
+          cd apk && sha256sum NestNAS-android.apk > NestNAS-android.apk.sha256
+      - env: { GH_TOKEN: "${{ secrets.GITHUB_TOKEN }}" }
+        run: gh release upload "$GITHUB_REF_NAME" apk/NestNAS-android.apk apk/NestNAS-android.apk.sha256

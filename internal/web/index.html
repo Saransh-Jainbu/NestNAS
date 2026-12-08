@@ -357,10 +357,10 @@ input,select{border-radius:10px}
 main>*{animation:none}
 *{scrollbar-color:var(--line) transparent}
 @media (min-width:901px){.nv{border-radius:8px}}
-.qrs{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:16px;margin-top:6px}
+.qrs{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-top:6px}@media (max-width:900px){.qrs{grid-template-columns:1fr}}
 .qr{display:flex;gap:16px;align-items:flex-start;padding:14px;border:1px solid var(--line);border-radius:12px}
 .qr .qrimg{flex:none;width:176px;height:176px;background:#fff;border-radius:10px;padding:6px;box-sizing:border-box}
-.qr div{display:flex;flex-direction:column;gap:6px;min-width:0}.qr span{font-size:13px;color:var(--mute)}.qr code{font-size:12px;word-break:break-all}
+.qr div{display:flex;flex-direction:column;gap:6px;min-width:0}.qr span{font-size:13px;color:var(--mute)}.qr.wide{grid-column:1/-1}.qr span a{color:var(--accent)}.qr code{font-size:12px;word-break:break-all}
 @media (max-width:560px){.qr{flex-direction:column;align-items:center;text-align:center}}
 </style>
 </head>
@@ -1377,7 +1377,7 @@ async function tabConnect() {
     <div class="qrs">
       ${setupUrl ? `<div class="qr">${qrImg(setupUrl, "the setup page")}<div><b>1. Set up the phone</b><span>Once per phone. Installs NestNAS's certificate so the connection is trusted. On iPhone, open it in Safari.</span><code>${esc(setupUrl)}</code></div></div>` : ""}
       <div class="qr">${qrImg(addr, "NestNAS")}<div><b>${setupUrl ? "2. " : ""}Open NestNAS</b><span>${tr.on ? "Nothing to install: the address has a trusted certificate. " : ""}Sign in, then use Share → <i>Add to Home Screen</i> to keep it like an app.</span><code>${esc(addr)}</code></div></div>
-      ${t.enabled && t.fingerprint ? `<div class="qr">${qrImg("nestnas://connect?u=" + addr + "&fp=" + t.fingerprint.replace(/:/g, "").toLowerCase(), "the Android app")}<div><b>Android app</b><span>Instead of the browser: install the <a href="https://github.com/Saransh-Jainbu/NestNAS/releases/latest/download/NestNAS-android.apk">NestNAS app</a>, open it and tap <i>Scan QR code</i>. Nothing else to set up.</span></div></div>` : ""}
+      ${t.enabled && t.fingerprint ? `<div class="qr wide">${qrImg("nestnas://connect?u=" + addr + "&fp=" + t.fingerprint.replace(/:/g, "").toLowerCase(), "the Android app")}<div><b>Android app</b><span>Instead of the browser: install the <a href="https://github.com/Saransh-Jainbu/NestNAS/releases/latest/download/NestNAS-android.apk">NestNAS app</a>, open it and tap <i>Scan QR code</i>. Nothing else to set up.</span></div></div>` : ""}
     </div></div>` : "";
   const trPill = tr.busy ? `<span class="pill">Working</span>` : tr.on ? `<span class="pill ok">On</span>` : tr.name ? `<span class="pill bad">Not ready</span>` : `<span class="pill">Off</span>`;
   const trCard = tr.available ? `<div class="card" id="trCard">${cardHead("check", "Open without warnings", trPill)}

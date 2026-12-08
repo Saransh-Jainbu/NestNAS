@@ -91,6 +91,12 @@ The quickest way: open **Connect & security** on the laptop and scan its two QR 
 
 The certificate is a one-time step per device. NestNAS uses its own certificate authority, limited to private network addresses, so traffic on your Wi-Fi is encrypted. The **Connect & security** tab has the steps for every system and the fingerprint to compare.
 
+### Android app
+
+Prefer an app to the browser? Install [NestNAS-android.apk](https://github.com/Saransh-Jainbu/NestNAS/releases/latest/download/NestNAS-android.apk) from the latest release (Android 10 or newer; allow installing from your browser when Android asks). Open it, tap **Scan QR code** and scan the **Android app** code in **Connect & security**.
+
+The app remembers your NAS and trusts its certificate by itself, so there's nothing to install in Android's settings. Uploads, downloads (saved to the Downloads folder) and the back button work as you'd expect. Like the browser, it needs the phone on the same network as the NAS. To switch to another NAS, scan that NAS's code.
+
 ### Open without warnings (optional)
 
 By default each new device installs NestNAS's certificate once. To skip that, give NestNAS a free name from [DuckDNS](https://www.duckdns.org):

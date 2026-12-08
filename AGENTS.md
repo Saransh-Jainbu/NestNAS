@@ -31,6 +31,7 @@ On Windows, run the same tests natively in Git Bash: `go vet ./... && go test ./
 main.go, restart_*.go   CLI (serve | service | version); restarting into an installed update
 install.sh, install.ps1 one-line installers (their URLs are published; keep them at the root)
 pkg/app                 public, stdlib-only API to embed the server (used by desktop/)
+android/                Android app (WebView, QR pairing, pinned NestNAS CA); built in CI
 desktop/                native window (separate Go module, Wails) and its .deb packaging
 internal/
   server/               HTTP API and dashboard hosting (one package, files grouped by prefix):
@@ -155,6 +156,13 @@ New server code goes in the file whose prefix matches its area; start a new pref
 - The certificate is served only when the client asks for that name (SNI, via `tlsutil.Manager.Override`); IP addresses keep the NestNAS CA certificate. `deviceURLs` lists the trusted address first, so the QR code uses it.
 - Files live in `<home>/trusted/` (`settings.json` with the token and `key.pem` are 0600). The token is never returned by any API. Turning it off deletes the token and certificate.
 - Nothing is contacted until the owner turns it on; afterwards only when the LAN address changes or the certificate reaches two thirds of its life. Failures back off 30 minutes (6 hours for a refused token). Overrides for tests: `NESTNAS_ACME_DIR`, `NESTNAS_DUCKDNS_API`.
+
+## Android app (`android/`)
+
+- A small native app (Java, no AndroidX, one dependency: Google's QR scanner in Play services) that shows the dashboard in a WebView. Its own Gradle project; CI builds it (`android.yml`), and the release workflow signs it with the `ANDROID_KEYSTORE_B64` / `ANDROID_KEYSTORE_PASSWORD` secrets and attaches `NestNAS-android.apk`. Keep the signing key: a different key means users must uninstall to update.
+- Pairing: the dashboard's "Android app" QR code is `nestnas://connect?u=<address>&fp=<CA SHA-256>`. The app fetches `/ca.crt`, checks its fingerprint against `fp` (or asks the user to compare it), and stores it. `onReceivedSslError` proceeds only for a leaf signed by that CA, valid now, with the host in its SANs; downloads use the same trust.
+- The app adds `NestNASApp/1` to the User-Agent. The dashboard uses it to download several selected items one by one, because a WebView can't save a form POST (`/api/zipmany`) as a download.
+- Not tested on real phones by CI; say so when reporting.
 
 ## Updates (`internal/update`, `about.go`, `restart_*.go`)
 

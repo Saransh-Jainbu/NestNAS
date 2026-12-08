@@ -294,6 +294,8 @@ chk "qr: signed-out visitors can't" "$(code "$B/api/qr?text=hello")" 401
 chk "qr: empty text is refused" "$(code -b $BJ "$B/api/qr?text=")" 400
 chk "qr: very long text is refused" "$(code -b $BJ "$B/api/qr?text=$(python3 -c 'print("a"*300)')")" 400
 chk "dashboard: Connect & security shows QR codes" "$(curl -s $B/ | grep -c '/api/qr?text=')" 1
+chk "dashboard: offers the Android app pairing code" "$(curl -s $B/ | grep -c 'nestnas://connect?u=')" 1
+chk "dashboard: the Android app downloads several items one by one" "$(curl -s $B/ | grep -c 'NestNASApp')" 1
 # --- trusted address (DuckDNS + Let's Encrypt). Turning it on contacts DuckDNS, so only the rules are tested ---
 chk "trusted: admins see that it is off" "$($C $B/api/trusted | python3 -c "import sys,json;d=json.load(sys.stdin);print(d['on'],d['name']=='',d['available'])")" "False True True"
 chk "trusted: the token never appears in the status" "$($C $B/api/system | grep -c token)" 0
