@@ -8,7 +8,10 @@ Your own self-hosted drive for files, images and videos, in one small program.</
   <a href="https://github.com/Saransh-Jainbu/nestnas/actions/workflows/ci.yml"><img alt="CI" src="https://img.shields.io/github/actions/workflow/status/Saransh-Jainbu/nestnas/ci.yml?branch=main&label=tests&labelColor=05080c"></a>
   <a href="LICENSE"><img alt="MIT licence" src="https://img.shields.io/badge/licence-MIT-6dc8ff?labelColor=05080c"></a>
   <a href="https://nestnas.vercel.app"><img alt="Website" src="https://img.shields.io/badge/website-nestnas.vercel.app-6dc8ff?labelColor=05080c"></a>
+  <a href=".github/CONTRIBUTING.md"><img alt="Contributions welcome" src="https://img.shields.io/badge/contributions-welcome-9be9a8?labelColor=05080c"></a>
 </p>
+
+<p align="center"><a href="https://nestnas.vercel.app/download">Download</a> · <a href="docs/GUIDE.md">Guide</a> · <a href=".github/CONTRIBUTING.md"><b>Contribute</b></a> · <a href="https://github.com/Saransh-Jainbu/NestNAS/issues?q=is%3Aissue+is%3Aopen+label%3Awoc-2027">Starter issues</a></p>
 
 <p align="center"><img src="assets/screenshots/files.png" alt="NestNAS photo gallery in the web dashboard" width="900"></p>
 
@@ -61,6 +64,16 @@ Prefer a download? Get the file for your device from the [latest release](https:
 **How is it different from Nextcloud or TrueNAS?** It's built for people who just want their own cloud working in minutes. TrueNAS and OpenMediaVault are for disk arrays (RAID, ZFS), and Nextcloud is a collaboration suite. NestNAS is deliberately simpler than both.
 
 **Is it safe to rely on?** It's early software (pre-1.0) and well tested, but it has had no independent security audit, and it isn't RAID. Keep a second copy of anything irreplaceable. See the [known limitations](docs/GUIDE.md#known-limitations).
+
+## Contributing
+
+New contributors are welcome, including first-timers and people taking part in Winter of Code 2027.
+
+1. Read [CONTRIBUTING.md](.github/CONTRIBUTING.md): setup takes a few minutes (Go 1.27, `make test`, `make smoke`).
+2. Pick an issue labelled [`woc-2027`](https://github.com/Saransh-Jainbu/NestNAS/issues?q=is%3Aissue+is%3Aopen+label%3Awoc-2027) or [`good first issue`](https://github.com/Saransh-Jainbu/NestNAS/issues?q=is%3Aissue+is%3Aopen+label%3A%22good+first+issue%22). Each has a `level-1`, `level-2` or `level-3` label.
+3. Comment on it to be assigned, then open a pull request.
+
+Have a Mac? The [`macos`](https://github.com/Saransh-Jainbu/NestNAS/issues?q=is%3Aissue+is%3Aopen+label%3Amacos) issues need someone to test NestNAS on a real Mac. No coding needed for most of them.
 
 ## Learn more
 

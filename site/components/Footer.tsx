@@ -27,6 +27,7 @@ export function Footer() {
         <div>
           <h4>Project</h4>
           <a href={REPO}>Source code</a>
+          <a href={`${REPO}/blob/main/.github/CONTRIBUTING.md`}>Contribute</a>
           <a href={`${REPO}/issues`}>Report an issue</a>
           <a href={`${REPO}/blob/main/LICENSE`}>Licence</a>
         </div>
