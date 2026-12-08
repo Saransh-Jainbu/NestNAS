@@ -21,7 +21,7 @@
 <meta name="twitter:description" content="Self-hosted NAS software: encrypted storage, phone photo backup, a network drive, photo search and face recognition. Open source, one program.">
 <meta name="twitter:image" content="https://nestnas.vercel.app/og.png">
 <meta name="author" content="Saransh Jain">
-<script type="application/ld+json">{"@context":"https://schema.org","@type":"SoftwareApplication","name":"NestNAS","applicationCategory":"UtilitiesApplication","operatingSystem":"Linux, macOS, Windows","description":"Free, open-source NAS software that turns a laptop into a self-hosted private cloud: web file manager, encrypted storage, phone photo backup, a WebDAV network drive, photo search and face recognition. One Go program with no dependencies.","url":"https://nestnas.vercel.app/","downloadUrl":"https://github.com/Saransh-Jainbu/nestnas/releases/latest","license":"https://opensource.org/licenses/MIT","isAccessibleForFree":true,"offers":{"@type":"Offer","price":"0","priceCurrency":"USD"},"codeRepository":"https://github.com/Saransh-Jainbu/nestnas","author":{"@type":"Person","name":"Saransh Jain","url":"https://www.saranshjain.dev/"}}</script>
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"SoftwareApplication","name":"NestNAS","applicationCategory":"UtilitiesApplication","operatingSystem":"Linux, macOS, Windows, Android","description":"Free, open-source NAS software that turns a laptop into a self-hosted private cloud: web file manager, encrypted storage, phone photo backup, a WebDAV network drive, photo search and face recognition. One Go program with no dependencies.","url":"https://nestnas.vercel.app/","downloadUrl":"https://github.com/Saransh-Jainbu/nestnas/releases/latest","license":"https://opensource.org/licenses/MIT","isAccessibleForFree":true,"offers":{"@type":"Offer","price":"0","priceCurrency":"USD"},"codeRepository":"https://github.com/Saransh-Jainbu/nestnas","author":{"@type":"Person","name":"Saransh Jain","url":"https://www.saranshjain.dev/"}}</script>
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="/apple-touch-icon.png">
 <link rel="preload" href="/fonts/fraunces.woff2" as="font" type="font/woff2" crossorigin>
@@ -63,6 +63,7 @@
     <a href="#trust"><i>02</i> Security</a>
     <a href="#receipts"><i>03</i> Metrics</a>
     <a href="#start"><i>04</i> Start</a>
+    <a href="#download"><i>05</i> Download</a>
   </nav>
   <div class="nav-r">
     <button class="kbd mono" id="open-palette" type="button" aria-label="Open command menu"><span>⌘</span><span>K</span></button>
@@ -89,7 +90,7 @@
       <a class="btn primary" href="#start" data-magnetic><span>Get started</span><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4 10h11M11 5l5 5-5 5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></a>
       <a class="btn ghost" href="#features" data-magnetic><span>View features</span></a>
     </div>
-    <p class="micro mono" data-reveal>Free and open source · Go standard library only · Linux · Windows · macOS</p>
+    <p class="micro mono" data-reveal>Free and open source · Go standard library only · Linux · Windows · macOS · Android app</p>
   </div>
 
   <!-- the signature scene: phone -> your Wi-Fi -> the nest -->
@@ -298,6 +299,25 @@
         <div class="pill undo mono"><span>Today · Yesterday · November</span><em>by date</em></div>
       </div>
     </article>
+
+    <article class="cell c7" data-reveal>
+      <div class="tag mono">Android app</div>
+      <h3>An app for your Android phone.</h3>
+      <p>Open your NAS full screen, like any other app. Scan one QR code to pair: the app trusts your NAS by its fingerprint, so there is no certificate to install. Uploads use the normal file picker and downloads land in the Downloads folder.</p>
+      <div class="viz mini-viz">
+        <div class="pill mono"><span>Scan QR code</span><em>paired</em></div>
+        <div class="pill undo mono"><span>NestNAS-android.apk · Android 10+</span><em><a href="https://github.com/Saransh-Jainbu/NestNAS/releases/latest/download/NestNAS-android.apk">download ↓</a></em></div>
+      </div>
+    </article>
+
+    <article class="cell c5" data-reveal>
+      <div class="tag mono">Connect a phone</div>
+      <h3>Phones in seconds, no warnings.</h3>
+      <p>Point the phone's camera at the QR code in <b>Connect &amp; security</b>. Add a free DuckDNS name and NestNAS gets a Let's Encrypt certificate, so browsers show a normal padlock.</p>
+      <div class="viz mini-viz">
+        <div class="pill mono"><span>yourname.duckdns.org</span><em>trusted</em></div>
+      </div>
+    </article>
   </div>
 </section>
 
@@ -344,10 +364,10 @@
     <h2 class="display md" data-reveal>Project <em>metrics.</em></h2>
   </header>
   <div class="stats">
-    <div class="stat" data-reveal><b data-count="10971" data-format="comma">0</b><span class="mono">lines of Go in the whole program</span></div>
+    <div class="stat" data-reveal><b data-count="14467" data-format="comma">0</b><span class="mono">lines of Go in the whole program</span></div>
     <div class="stat" data-reveal><b data-count="0">0</b><span class="mono">third-party dependencies in the core</span></div>
-    <div class="stat" data-reveal><b data-count="542" data-format="comma">0</b><span class="mono">end-to-end checks, across encryption off and on</span></div>
-    <div class="stat" data-reveal><b data-count="7.4" data-decimals="1" data-suffix=" MB">0</b><span class="mono">the entire program, one file</span></div>
+    <div class="stat" data-reveal><b data-count="676" data-format="comma">0</b><span class="mono">end-to-end checks, across encryption off and on</span></div>
+    <div class="stat" data-reveal><b data-count="8.2" data-decimals="1" data-suffix=" MB">0</b><span class="mono">the entire program, one file</span></div>
   </div>
   <p class="receipt-note mono" data-reveal>Cryptography checked against the official RFC test vectors and cross-checked with OpenSSL. CI runs every push on a clean machine.</p>
 </section>
@@ -380,15 +400,36 @@
     <div class="step" data-reveal>
       <span class="sn mono">03</span>
       <h3>Add a device</h3>
-      <p>On the same network, open the device setup page shown in the dashboard, install the certificate, add the dashboard to your home screen, and use the <b>Backup</b> tab.</p>
+      <p>On the same network, scan the QR codes in <b>Connect &amp; security</b>. On Android, install the <a href="#download">app</a> and scan its code. In a browser, install the certificate (or add a free DuckDNS name), add the dashboard to your home screen, and use the <b>Backup</b> tab.</p>
     </div>
   </div>
+</section>
+
+<!-- ============ DOWNLOAD ============ -->
+<section class="sec" id="download">
+  <header class="sec-h">
+    <p class="eyebrow mono" data-reveal>( 05 ) Download</p>
+    <h2 class="display md" data-reveal>Pick your <em>device.</em></h2>
+    <p class="lede" data-reveal>Each link downloads the file from the latest release on GitHub. Computers run NestNAS; the Android app connects a phone to it.</p>
+  </header>
+  <div class="dl-grid">
+    <a class="dl" href="https://github.com/Saransh-Jainbu/NestNAS/releases/latest/download/NestNAS-android.apk" data-reveal><b>Android phone</b><span>Android 10 or newer · the app</span><code class="mono">NestNAS-android.apk</code></a>
+    <a class="dl" href="https://github.com/Saransh-Jainbu/NestNAS/releases/latest/download/nestnas-windows-amd64.exe" data-reveal><b>Windows PC</b><span>Intel or AMD</span><code class="mono">nestnas-windows-amd64.exe</code></a>
+    <a class="dl" href="https://github.com/Saransh-Jainbu/NestNAS/releases/latest/download/nestnas-windows-arm64.exe" data-reveal><b>Windows on ARM</b><span>Snapdragon laptops</span><code class="mono">nestnas-windows-arm64.exe</code></a>
+    <a class="dl" href="https://github.com/Saransh-Jainbu/NestNAS/releases/latest/download/nestnas-macos-arm64" data-reveal><b>Mac</b><span>Apple silicon (M1 and later)</span><code class="mono">nestnas-macos-arm64</code></a>
+    <a class="dl" href="https://github.com/Saransh-Jainbu/NestNAS/releases/latest/download/nestnas-macos-amd64" data-reveal><b>Mac</b><span>Intel</span><code class="mono">nestnas-macos-amd64</code></a>
+    <a class="dl" href="https://github.com/Saransh-Jainbu/NestNAS/releases/latest/download/nestnas-linux-amd64" data-reveal><b>Linux PC</b><span>any distribution</span><code class="mono">nestnas-linux-amd64</code></a>
+    <a class="dl" href="https://github.com/Saransh-Jainbu/NestNAS/releases/latest/download/nestnas-linux-arm64" data-reveal><b>Raspberry Pi</b><span>64-bit system, Pi 3/4/5</span><code class="mono">nestnas-linux-arm64</code></a>
+    <a class="dl" href="https://github.com/Saransh-Jainbu/NestNAS/releases/latest/download/nestnas-linux-arm" data-reveal><b>Raspberry Pi</b><span>32-bit system, Pi Zero</span><code class="mono">nestnas-linux-arm</code></a>
+    <a class="dl" href="https://github.com/Saransh-Jainbu/NestNAS/releases/latest" data-reveal><b>Linux desktop app</b><span>Debian and Ubuntu, with a window and tray</span><code class="mono">nestnas_&lt;version&gt;_amd64.deb</code></a>
+  </div>
+  <p class="receipt-note mono" data-reveal>Checksums are on the <a href="https://github.com/Saransh-Jainbu/NestNAS/releases/latest" target="_blank" rel="noopener">release page</a>. After downloading on a computer, run <code>nestnas service install</code>.</p>
 </section>
 
 <!-- ============ FINE PRINT ============ -->
 <section class="sec fine-sec" id="fine">
   <header class="sec-h">
-    <p class="eyebrow mono" data-reveal>( 05 ) Limitations</p>
+    <p class="eyebrow mono" data-reveal>( 06 ) Limitations</p>
     <h2 class="display sm" data-reveal>Known limitations.</h2>
   </header>
   <ul class="fine-list" data-reveal>
@@ -397,6 +438,7 @@
     <li><b>Developed on Linux.</b> Windows and macOS builds compile and share the same code, but have not yet been tested on real systems.</li>
     <li><b>iOS limitations.</b> Safari cannot upload in the background, so the page must stay open during a backup. The iOS Files app cannot mount WebDAV drives; use the web app instead.</li>
     <li><b>AI features are approximate.</b> Photo search and face grouping use small models that run on your computer. They miss some photos and can confuse look-alikes; you can correct people by hand. They read JPEG, PNG and GIF photos.</li>
+    <li><b>Android app from GitHub.</b> The app is downloaded from the release page rather than the Play Store, so Android asks once to allow the install. There is no iPhone app yet; iPhones use the web app.</li>
     <li><b>Lost passphrase.</b> If both the passphrase and the recovery key are lost, the encrypted files cannot be recovered.</li>
   </ul>
 </section>

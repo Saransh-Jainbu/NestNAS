@@ -48,7 +48,7 @@ irm https://raw.githubusercontent.com/Saransh-Jainbu/nestnas/main/install.ps1 | 
 
 Then open **http://localhost:8080**. A two-minute setup asks for an admin name and password, how much space to share, where to keep files, and whether to encrypt them.
 
-Prefer a download? Get the file for your device from the [latest release](https://github.com/Saransh-Jainbu/nestnas/releases/latest): Windows, Mac (Apple silicon and Intel), Linux, Raspberry Pi, and a Linux desktop app. See the [guide](docs/GUIDE.md#install) for which file to pick.
+Prefer a download? Get the file for your device from the [latest release](https://github.com/Saransh-Jainbu/nestnas/releases/latest): Windows, Mac (Apple silicon and Intel), Linux, Raspberry Pi, a Linux desktop app, and the [Android app](https://github.com/Saransh-Jainbu/NestNAS/releases/latest/download/NestNAS-android.apk). The [website](https://nestnas.vercel.app/#download) has a direct link for each. See the [guide](docs/GUIDE.md#install) for which file to pick.
 
 **On your phone:** scan the QR codes in **Connect & security**, then *Add to Home Screen*. On Android you can install the [app](https://github.com/Saransh-Jainbu/NestNAS/releases/latest/download/NestNAS-android.apk) instead. With a free DuckDNS name there's no certificate to install. [Step-by-step](docs/GUIDE.md#connect-a-phone).
 

@@ -189,6 +189,8 @@
     var items = [
       { t: "Features", s: "what it does", go: "#features" }, { t: "Security", s: "how it is protected", go: "#trust" },
       { t: "Metrics", s: "project numbers", go: "#receipts" }, { t: "Get started", s: "build & run", go: "#start" },
+      { t: "Download", s: "files for every device", go: "#download" },
+      { t: "Download the Android app", s: "↓ apk", url: "https://github.com/Saransh-Jainbu/NestNAS/releases/latest/download/NestNAS-android.apk" },
       { t: "Limitations", s: "known limitations", go: "#fine" },
       { t: "Open the GitHub repo", s: "↗", url: "https://github.com/Saransh-Jainbu/nestnas" },
       { t: "Read the security model", s: "↗", url: "https://github.com/Saransh-Jainbu/nestnas/blob/main/SECURITY.md" },

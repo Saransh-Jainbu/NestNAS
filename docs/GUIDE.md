@@ -38,8 +38,9 @@ Get the file for your device from the [latest release](https://github.com/Sarans
 | Linux PC or laptop | `nestnas-linux-amd64`, or the desktop app `nestnas_<version>_amd64.deb` |
 | Raspberry Pi 3, 4, 5 (64-bit system), other ARM boards | `nestnas-linux-arm64` |
 | Raspberry Pi with a 32-bit system, Pi Zero | `nestnas-linux-arm` |
+| Android phone (the app, Android 10 or newer) | `NestNAS-android.apk`, see [Android app](#android-app) |
 
-Linux builds are fully static and run on any distribution. Phones and tablets don't run NestNAS; they use it through the browser.
+Linux builds are fully static and run on any distribution. Phones and tablets don't run NestNAS; they connect to it through the browser or the [Android app](#android-app).
 
 ### Build from source
 
