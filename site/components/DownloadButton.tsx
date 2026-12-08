@@ -37,12 +37,13 @@ function pickFor(p: Platform | null): Pick {
   }
 }
 
-export function DownloadButton({ withNote = true, others = true }: { withNote?: boolean; others?: boolean }) {
+export function DownloadButton({ withNote = true, others = true, size = "lg" }: { withNote?: boolean; others?: boolean; size?: "lg" | "md" }) {
+  const cls = size === "lg" ? "btn primary lg" : "btn primary";
   const [pick, setPick] = useState<Pick>(fallback);
   useEffect(() => setPick(pickFor(detect())), []);
   const inner = (
     <>
-      <Icon name="download" size={18} />
+      <Icon name="download" size={size === "lg" ? 18 : 16} />
       <span>{pick.label}</span>
     </>
   );
@@ -50,9 +51,9 @@ export function DownloadButton({ withNote = true, others = true }: { withNote?: 
     <div className="dlbtn">
       <div className="row">
         {pick.direct ? (
-          <a className="btn primary lg" href={pick.href}>{inner}</a>
+          <a className={cls} href={pick.href}>{inner}</a>
         ) : (
-          <Link className="btn primary lg" href={pick.href}>{inner}</Link>
+          <Link className={cls} href={pick.href}>{inner}</Link>
         )}
         {others && <Link className="btn ghost lg" href="/download">All downloads</Link>}
       </div>
