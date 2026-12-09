@@ -62,14 +62,29 @@ CI builds all three on every pull request, so you can also rely on it.
 5. User-visible change? Update `README.md` or `docs/GUIDE.md`.
 6. Be honest in the PR description about what you could and could not test (other OSes, real phones, network drives). Add a screenshot for UI changes.
 
-## Winter of Code 2027
+## Winter of Code
 
-NestNAS takes part in [Winter of Code 2027](https://www.winterofcode.xyz). Issues for it carry the **`woc-2027`** label, and each one states its difficulty level.
+NestNAS takes part in two programs: [Winter of Code Social](https://woc.codesocial.tech) and [Winter of Code 2027](https://www.winterofcode.xyz). Each open issue states its difficulty and carries these labels:
 
+- **`wocs`** and **`level 1`**, **`level 2`** or **`level 3`** for Winter of Code Social (2, 5 and 11 points).
+- **`woc-2027`** for Winter of Code 2027.
+
+How it works:
+
+- **Register first.** For Winter of Code Social points, register at [woc.codesocial.tech](https://woc.codesocial.tech). Merged PRs from unregistered people are not counted.
 - Comment on an issue to ask for it. Work on one assigned issue at a time.
 - If you have no activity on an assigned issue for 7 days, it may be given to someone else.
 - Questions go in the issue's comments, so others can learn from the answers.
-- AI tools are fine, but you must understand and have run everything you submit. PRs that don't build, or don't match the issue, are closed.
+- **Labels go on the PR.** A maintainer puts `wocs` and the level label on your PR before merging it, and the level is final once merged. You don't need to add them yourself.
+
+### AI policy
+
+AI tools are allowed, with conditions:
+
+- You must have run, understood and be able to explain everything you submit. Expect to be asked about it in review.
+- Say in the PR description if AI wrote a significant part of it.
+- PRs that don't build, don't match the issue, or that you can't explain are closed.
+- Passing off AI output you don't understand as your own work can lead to a report to the program organisers, which may reset your points.
 
 ## Good first areas
 

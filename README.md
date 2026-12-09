@@ -70,7 +70,7 @@ Prefer a download? Get the file for your device from the [latest release](https:
 New contributors are welcome, including first-timers and people taking part in Winter of Code 2027.
 
 1. Read [CONTRIBUTING.md](.github/CONTRIBUTING.md): setup takes a few minutes (Go 1.27, `make test`, `make smoke`).
-2. Pick an issue labelled [`woc-2027`](https://github.com/Saransh-Jainbu/NestNAS/issues?q=is%3Aissue+is%3Aopen+label%3Awoc-2027) or [`good first issue`](https://github.com/Saransh-Jainbu/NestNAS/issues?q=is%3Aissue+is%3Aopen+label%3A%22good+first+issue%22). Each has a `level-1`, `level-2` or `level-3` label.
+2. Pick an issue labelled [`wocs`](https://github.com/Saransh-Jainbu/NestNAS/issues?q=is%3Aissue+is%3Aopen+label%3Awocs), [`woc-2027`](https://github.com/Saransh-Jainbu/NestNAS/issues?q=is%3Aissue+is%3Aopen+label%3Awoc-2027) or [`good first issue`](https://github.com/Saransh-Jainbu/NestNAS/issues?q=is%3Aissue+is%3Aopen+label%3A%22good+first+issue%22). Each has a `level 1`, `level 2` or `level 3` label.
 3. Comment on it to be assigned, then open a pull request.
 
 Have a Mac? The [`macos`](https://github.com/Saransh-Jainbu/NestNAS/issues?q=is%3Aissue+is%3Aopen+label%3Amacos) issues need someone to test NestNAS on a real Mac. No coding needed for most of them.
