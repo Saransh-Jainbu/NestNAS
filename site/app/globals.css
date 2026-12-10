@@ -284,3 +284,10 @@ h3 { font-size: 1.05rem; }
 @media (prefers-reduced-motion: reduce) {
   html { scroll-behavior: auto; }
 }
+
+/* How it works */
+.how-it-works {
+  list-style: none;
+  padding: 0;
+  margin-bottom: 0;
+}
