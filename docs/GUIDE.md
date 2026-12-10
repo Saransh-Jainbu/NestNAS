@@ -8,6 +8,7 @@ Everything beyond the [README](../README.md): installing on each system, connect
 - [External drives](#external-drives)
 - [Smart search and people](#smart-search-and-people)
 - [Updates](#updates)
+- [Forgotten password](#forgotten-password)
 - [Ports](#ports)
 - [Security design](#security-design)
 - [Known limitations](#known-limitations)
@@ -158,6 +159,16 @@ The first pass takes about a second per photo; after that only new photos are pr
 
 **Settings → About NestNAS → Check for updates** asks GitHub for the newest version; nothing is checked unless you press it. Admins can install the update in place: NestNAS downloads the file for this computer, checks it against the release's checksums, replaces itself and restarts. Everyone signs in again afterwards, and encrypted storage stays locked until unlocked unless auto-unlock is on. The desktop app and builds from source link to the release instead.
 
+## Forgotten password
+
+If you forget a user's password, stop NestNAS (including its background service) and run this command on the computer that stores its settings:
+
+```bash
+nestnas user reset-password --home ~/.nestnas admin
+```
+
+Replace `admin` with the account name. `--home` must point to the same settings folder used by the server; it defaults to NestNAS's usual settings folder. The command asks for the new password twice without displaying it, then saves it. Passwords must be at least 8 characters. If NestNAS was started on a non-default HTTP port, also pass `--port PORT`; the command refuses to reset while it detects a running server, because that server still has the old settings in memory.
+
 ## Ports
 
 | Port | Reachable from | Serves |
@@ -186,4 +197,4 @@ The key-derivation code is checked against the official RFC test vectors and Ope
 - **Photos:** search and people read JPEG, PNG and GIF (not HEIC or WebP yet).
 - **Phones:** iPhone Safari can't upload in the background, so keep the Backup page open.
 - **Health:** most USB drives don't report temperature or SMART data; with `smartmontools` installed NestNAS can read them (usually needs root or administrator rights). Windows shows everything except the processor temperature, which Windows only gives to administrators. macOS shows fewer readings.
-- Each new device needs the certificate once; sessions end when NestNAS restarts; there is no "forgot password" yet.
+- Each new device needs the certificate once; sessions end when NestNAS restarts.

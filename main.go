@@ -37,12 +37,14 @@ func main() {
 	switch cmd {
 	case "serve":
 		serve(args)
+	case "user":
+		userCmd(args)
 	case "service":
 		serviceCmd(args)
 	case "version", "-v", "--version":
 		fmt.Println(versionString())
 	default:
-		fmt.Fprintf(os.Stderr, "usage: nestnas [serve [--port N] [--home DIR]] | service install|uninstall|status | version\n")
+		fmt.Fprintf(os.Stderr, "usage: nestnas [serve [--port N] [--home DIR]] | user reset-password [--home DIR] [--port N] <name> | service install|uninstall|status | version\n")
 		os.Exit(2)
 	}
 }
