@@ -69,7 +69,7 @@ func serve(args []string) {
 			atomic.StoreInt32(&restarting, 1)
 			fmt.Println("\n  Restarting into the new version...")
 			_ = in.Close()
-			if err := restartSelf(exe); err != nil {
+			if err := restartSelf(exe); err != nil { //nolint:staticcheck // on Windows it only returns on failure
 				fatal(fmt.Errorf("restart after update failed: %v (start NestNAS again)", err))
 			}
 		})

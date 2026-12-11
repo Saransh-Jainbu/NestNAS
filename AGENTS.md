@@ -11,6 +11,7 @@ NestNAS turns any laptop into a private cloud: web file manager, previews and ga
 ```bash
 make build     # ./nestnas
 make test      # go vet + go test
+make lint      # golangci-lint (.golangci.yml) for Linux, Windows and macOS
 make smoke     # end-to-end tests (scripts/smoke.sh): runs a real server TWICE, plain and SMOKE_ENCRYPT=1
 make dist      # cross-compile + SHA256SUMS
 make desktop   # native window (needs libgtk-3-dev libwebkit2gtk-4.0-dev)
@@ -208,4 +209,4 @@ Tabs have addresses (`#files`, `#connect`, `#account`…), so reload and back/fo
 
 ## Definition of done
 
-`gofmt` clean, `go vet` clean, `make test` and `make smoke` pass (both modes), cross-compiles pass, README (short: pitch, features, install, FAQ) or docs/GUIDE.md (details) updated if user-visible behaviour changed, and the final report states what was and was not verified.
+`gofmt` clean, `go vet` clean, `make lint` passes, `make test` and `make smoke` pass (both modes), cross-compiles pass, README (short: pitch, features, install, FAQ) or docs/GUIDE.md (details) updated if user-visible behaviour changed, and the final report states what was and was not verified.
