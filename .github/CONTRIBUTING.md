@@ -53,6 +53,15 @@ SMOKE_ENCRYPT=1 ./scripts/smoke.sh ./nestnas.exe
 
 CI builds all three on every pull request, so you can also rely on it.
 
+### Dashboard checks
+
+Pull requests that change `internal/web/` also run browser checks: every tab at phone and desktop widths, in both themes. They fail on script errors and content cut off at the right, list accessibility and tap-target warnings, and attach screenshots to the run. To run them yourself (Node.js 22):
+
+```bash
+make build
+cd tests/ui && npm ci && npx playwright install chromium && npm run check
+```
+
 ## Pull requests
 
 1. Comment on the issue first and wait to be assigned, so two people don't do the same work. For anything without an issue, open one before starting.
