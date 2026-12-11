@@ -44,8 +44,12 @@ chk "unauth list blocked" "$(code $B/api/list)" 401
 chk "setup short pw rejected" "$(code -X POST -d '{"username":"admin","password":"x","quota_gb":1}' $B/api/setup)" 400
 ENCJSON=""; [ "$ENC" = 1 ] && ENCJSON=",\"encrypt\":true,\"passphrase\":\"$PASS_PHRASE\""
 chk "setup ok" "$(curl -s -o $T/setup.json -w '%{http_code}' -c $J -X POST -d "{\"username\":\"admin\",\"password\":\"password123\",\"quota_gb\":0.001,\"storage_path\":\"$T/store\"$ENCJSON}" $B/api/setup)" 200
-RESET_OUTPUT=$("$BIN" user reset-password --home "$T/home" --port "$PORT" admin </dev/null 2>&1 || true)
-chk "password reset refused while the server is running" "$(printf '%s' "$RESET_OUTPUT" | grep -c 'Stop NestNAS before resetting a password')" 1
+RESET_OUTPUT=$("$BIN" user reset-password --home "$T/home" admin </dev/null 2>&1 || true)
+chk "password reset refused while the server is running" "$(printf '%s' "$RESET_OUTPUT" | grep -c 'NestNAS is using these settings')" 1
+WRONG_HOME="$T/does-not-exist"
+RESET_OUTPUT=$("$BIN" user reset-password --home "$WRONG_HOME" admin </dev/null 2>&1 || true)
+chk "password reset refuses a missing settings folder" "$(printf '%s' "$RESET_OUTPUT" | grep -c 'No NestNAS settings were found')" 1
+chk "password reset does not create a missing settings folder" "$([ -e "$WRONG_HOME" ] && echo created || echo absent)" absent
 chk "folder picker closed after setup" "$(code "$B/api/setup/browse")" 403
 chk "setup twice blocked" "$(code -X POST -d '{}' $B/api/setup)" 409
 chk "mkdir" "$(code -b $J -X POST -d '{"path":"/docs"}' $B/api/mkdir)" 200

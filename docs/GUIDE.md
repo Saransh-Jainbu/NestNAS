@@ -161,13 +161,43 @@ The first pass takes about a second per photo; after that only new photos are pr
 
 ## Forgotten password
 
-If you forget a user's password, stop NestNAS (including its background service) and run this command on the computer that stores its settings:
+If you forget a user's password, stop NestNAS on the computer that stores its settings. For a manually started server, press **Ctrl+C** in its terminal. For an installed background service, run the stop command for your system:
 
 ```bash
-nestnas user reset-password --home ~/.nestnas admin
+# Linux (systemd user service)
+systemctl --user stop nestnas.service
+
+# macOS (LaunchAgent)
+launchctl unload "$HOME/Library/LaunchAgents/io.nestnas.server.plist"
 ```
 
-Replace `admin` with the account name. `--home` must point to the same settings folder used by the server; it defaults to NestNAS's usual settings folder. The command asks for the new password twice without displaying it, then saves it. Passwords must be at least 8 characters. If NestNAS was started on a non-default HTTP port, also pass `--port PORT`; the command refuses to reset while it detects a running server, because that server still has the old settings in memory.
+On Windows, stop the scheduled task from Command Prompt or PowerShell:
+
+```powershell
+schtasks /End /TN NestNAS
+```
+
+Once stopped, reset the password:
+
+```bash
+nestnas user reset-password admin
+```
+
+Replace `admin` with the account name. The command uses NestNAS's default settings folder; pass `--home "PATH"` if the server uses a custom one. It verifies the settings exist, then takes a lock shared with the server so a reset cannot be overwritten by stale in-memory settings. The command asks for the new password twice without displaying it. Passwords must be at least 8 characters. Start the service again after the reset:
+
+```bash
+# Linux (systemd user service)
+systemctl --user start nestnas.service
+
+# macOS (LaunchAgent)
+launchctl load -w "$HOME/Library/LaunchAgents/io.nestnas.server.plist"
+```
+
+On Windows, start the scheduled task:
+
+```powershell
+schtasks /Run /TN NestNAS
+```
 
 ## Ports
 

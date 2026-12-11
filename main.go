@@ -44,7 +44,7 @@ func main() {
 	case "version", "-v", "--version":
 		fmt.Println(versionString())
 	default:
-		fmt.Fprintf(os.Stderr, "usage: nestnas [serve [--port N] [--home DIR]] | user reset-password [--home DIR] [--port N] <name> | service install|uninstall|status | version\n")
+		fmt.Fprintf(os.Stderr, "usage: nestnas [serve [--port N] [--home DIR]] | user reset-password [--home DIR] <name> | service install|uninstall|status | version\n")
 		os.Exit(2)
 	}
 }

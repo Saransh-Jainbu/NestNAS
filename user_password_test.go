@@ -1,11 +1,8 @@
 package main
 
 import (
-	"net"
-	"net/http"
-	"net/http/httptest"
 	"path/filepath"
-	"strconv"
+	"strings"
 	"testing"
 
 	"github.com/Saransh-Jainbu/nestnas/internal/config"
@@ -38,30 +35,20 @@ func TestSetUserPassword(t *testing.T) {
 	if err := setUserPassword(st, "missing", "newpassword", "newpassword"); err != errUserNotFound {
 		t.Fatalf("missing user error = %v, want %v", err, errUserNotFound)
 	}
+	if normalizeUserName("  ADMIN  ") != "admin" {
+		t.Fatal("username was not normalized")
+	}
 	if _, ok := st.Authenticate("admin", "newpassword"); !ok {
 		t.Fatal("invalid reset attempt changed the password")
 	}
 }
 
-func TestNestNASRunning(t *testing.T) {
-	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if r.URL.Path == "/api/status" {
-			_, _ = w.Write([]byte(`{"version":"test"}`))
-			return
-		}
-		http.NotFound(w, r)
-	}))
-	defer srv.Close()
-
-	_, portText, err := net.SplitHostPort(srv.Listener.Addr().String())
+func TestReadPasswordInputBackspaceRemovesFullRune(t *testing.T) {
+	got, err := readPasswordInput(strings.NewReader("hé\blo\n"))
 	if err != nil {
 		t.Fatal(err)
 	}
-	port, err := strconv.Atoi(portText)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if !nestNASRunning(port) {
-		t.Fatal("NestNAS status endpoint was not detected")
+	if got != "hlo" {
+		t.Fatalf("password after backspace = %q, want %q", got, "hlo")
 	}
 }

@@ -1,16 +1,17 @@
 package main
 
 import (
-	"encoding/json"
 	"errors"
 	"flag"
 	"fmt"
 	"io"
-	"net"
-	"net/http"
 	"os"
-	"strconv"
-	"time"
+	"os/signal"
+	"path/filepath"
+	"strings"
+	"sync"
+	"syscall"
+	"unicode/utf8"
 
 	"github.com/Saransh-Jainbu/nestnas/internal/config"
 	"github.com/Saransh-Jainbu/nestnas/pkg/app"
@@ -25,34 +26,44 @@ var (
 
 func userCmd(args []string) {
 	if len(args) == 0 || args[0] != "reset-password" {
-		fmt.Fprintln(os.Stderr, "Usage: nestnas user reset-password [--home DIR] [--port N] <name>")
+		fmt.Fprintln(os.Stderr, "Usage: nestnas user reset-password [--home DIR] <name>")
 		os.Exit(2)
 	}
 
 	fs := flag.NewFlagSet("user reset-password", flag.ContinueOnError)
 	fs.SetOutput(io.Discard)
 	home := fs.String("home", app.DefaultHome(), "NestNAS settings folder")
-	port := fs.Int("port", envInt("NESTNAS_PORT", 8080), "plain-HTTP port used by the running server")
 	if err := fs.Parse(args[1:]); err != nil || fs.NArg() != 1 {
-		fmt.Fprintln(os.Stderr, "Usage: nestnas user reset-password [--home DIR] [--port N] <name>")
-		os.Exit(2)
-	}
-	if *port < 1 || *port > 65535 {
-		fmt.Fprintln(os.Stderr, "The server port must be between 1 and 65535.")
+		fmt.Fprintln(os.Stderr, "Usage: nestnas user reset-password [--home DIR] <name>")
 		os.Exit(2)
 	}
 
-	if nestNASRunning(*port) {
-		fmt.Fprintln(os.Stderr, "Stop NestNAS before resetting a password. The running server keeps account settings in memory; use --port if it runs on a non-default port.")
+	configPath := filepath.Join(*home, "config.json")
+	if _, err := os.Stat(configPath); err != nil {
+		if errors.Is(err, os.ErrNotExist) {
+			fmt.Fprintln(os.Stderr, "No NestNAS settings were found in that folder. Check the --home path.")
+		} else {
+			fmt.Fprintln(os.Stderr, "Could not read NestNAS settings. Check the --home folder and permissions.")
+		}
+		os.Exit(2)
+	}
+	settingsLock, err := config.AcquireLock(*home)
+	if err != nil {
+		if errors.Is(err, config.ErrLocked) {
+			fmt.Fprintln(os.Stderr, "NestNAS is using these settings. Stop it before resetting the password.")
+		} else {
+			fmt.Fprintln(os.Stderr, "Could not lock NestNAS settings. Check the --home folder and permissions.")
+		}
 		os.Exit(1)
 	}
+	defer settingsLock.Close()
 
 	st, err := config.Open(*home)
 	if err != nil {
 		fmt.Fprintln(os.Stderr, "Could not open NestNAS settings. Check the --home folder and permissions.")
 		os.Exit(1)
 	}
-	name := fs.Arg(0)
+	name := normalizeUserName(fs.Arg(0))
 	if _, ok := st.User(name); !ok {
 		fmt.Fprintln(os.Stderr, errUserNotFound)
 		os.Exit(1)
@@ -91,47 +102,63 @@ func setUserPassword(st *config.Store, name, password, confirm string) error {
 	return nil
 }
 
-func nestNASRunning(port int) bool {
-	client := &http.Client{
-		Timeout:       500 * time.Millisecond,
-		CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse },
-	}
-	url := "http://" + net.JoinHostPort("127.0.0.1", strconv.Itoa(port)) + "/api/status"
-	resp, err := client.Get(url)
-	if err != nil {
-		return false
-	}
-	defer resp.Body.Close()
-	if resp.StatusCode != http.StatusOK {
-		return false
-	}
-	var status struct {
-		Version string `json:"version"`
-	}
-	return json.NewDecoder(resp.Body).Decode(&status) == nil && status.Version != ""
+func normalizeUserName(name string) string {
+	return strings.ToLower(strings.TrimSpace(name))
 }
 
 func readPassword(prompt string) (string, error) {
+	signals := make(chan os.Signal, 1)
+	signal.Notify(signals, os.Interrupt, syscall.SIGTERM)
 	fmt.Fprint(os.Stdout, prompt)
 	restore, err := disableTerminalEcho()
 	if err != nil {
+		signal.Stop(signals)
 		fmt.Fprintln(os.Stdout)
 		return "", err
 	}
+	var restoreOnce sync.Once
+	var restoreErr error
+	restoreTerminal := func() error {
+		restoreOnce.Do(func() { restoreErr = restore() })
+		return restoreErr
+	}
+	stopHandler := make(chan struct{})
+	handlerDone := make(chan struct{})
+	go func() {
+		defer close(handlerDone)
+		select {
+		case sig := <-signals:
+			_ = restoreTerminal()
+			fmt.Fprintln(os.Stdout)
+			signal.Stop(signals)
+			if sig == syscall.SIGTERM {
+				os.Exit(128 + int(syscall.SIGTERM))
+			}
+			os.Exit(130)
+		case <-stopHandler:
+		}
+	}()
 	password, readErr := readTerminalLine()
-	restoreErr := restore()
+	terminalErr := restoreTerminal()
 	fmt.Fprintln(os.Stdout)
-	if restoreErr != nil {
-		return "", restoreErr
+	signal.Stop(signals)
+	close(stopHandler)
+	<-handlerDone
+	if terminalErr != nil {
+		return "", terminalErr
 	}
 	return password, readErr
 }
 
 func readTerminalLine() (string, error) {
+	return readPasswordInput(os.Stdin)
+}
+
+func readPasswordInput(input io.Reader) (string, error) {
 	var password []byte
 	var one [1]byte
 	for {
-		n, err := os.Stdin.Read(one[:])
+		n, err := input.Read(one[:])
 		if err != nil {
 			return "", err
 		}
@@ -143,7 +170,8 @@ func readTerminalLine() (string, error) {
 			return string(password), nil
 		case '\b', 0x7f:
 			if len(password) > 0 {
-				password = password[:len(password)-1]
+				_, size := utf8.DecodeLastRune(password)
+				password = password[:len(password)-size]
 			}
 		default:
 			password = append(password, one[0])
