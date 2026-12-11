@@ -319,7 +319,9 @@ func (s *Server) listPhotos(root string) []photoFile {
 			return nil
 		}
 		if fi, err := d.Info(); err == nil && fi.Mode().IsRegular() && fi.Size() < 100<<20 {
-			out = append(out, photoFile{relOf(root, p), p, fi.Size(), fi.ModTime().UnixNano()})
+			// The size without encryption: face keys are built from it, so it must not change when
+			// encryption is switched on or off, or every photo looks new and loses its name.
+			out = append(out, photoFile{relOf(root, p), p, s.plainSize(p, fi), fi.ModTime().UnixNano()})
 		}
 		return nil
 	})
