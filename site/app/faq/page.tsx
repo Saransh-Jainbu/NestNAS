@@ -10,7 +10,7 @@ export const metadata: Metadata = {
 const faqs = [
   [
     "What do I need?",
-    "Any laptop, PC or Raspberry Pi, running Windows, macOS or Linux. NestNAS is a single program that installs with one line. It's tested on Ubuntu Linux and Windows 11; the macOS and Raspberry Pi builds haven't been tried on real machines yet.",
+    "Any laptop, PC or Raspberry Pi, running Windows, macOS or Linux. NestNAS is a single program that installs with one line. It's tested on Ubuntu Linux and Windows 11. The automated tests also pass on macOS, but everyday use on a Mac hasn't been checked yet, and the Raspberry Pi builds haven't been tried on real hardware.",
   ],
   [
     "Do my photos leave my house?",
