@@ -25,4 +25,4 @@ jobs:
         run: |
           set +e
           timeout 25 bash -x ./scripts/smoke.sh ./nestnas > trace.txt 2>&1
-          grep -n -B2 -A6 "api/setup \|setup ok\|folder picker closed" trace.txt | head -120
+          echo "TRACE-LINES: $(wc -l < trace.txt)"; head -90 trace.txt
