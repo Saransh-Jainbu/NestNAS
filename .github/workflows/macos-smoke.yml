@@ -24,5 +24,9 @@ jobs:
       - name: Trace the real smoke script (setup phase only)
         run: |
           set +e
-          timeout 25 bash -x ./scripts/smoke.sh ./nestnas > trace.txt 2>&1
-          echo "TRACE-LINES: $(wc -l < trace.txt)"; head -90 trace.txt
+          bash -x ./scripts/smoke.sh ./nestnas > trace.txt 2>&1 &
+          P=$!
+          sleep 20
+          kill $P; pkill -f "nestnas serve"
+          echo "TRACE-LINES: $(wc -l < trace.txt)"
+          grep -n -B3 -A8 "api/setup \|setup ok" trace.txt | head -100
