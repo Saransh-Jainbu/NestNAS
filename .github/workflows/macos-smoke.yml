@@ -25,3 +25,12 @@ jobs:
         run: ./scripts/smoke.sh ./nestnas
       - name: Smoke (encryption on)
         run: SMOKE_ENCRYPT=1 ./scripts/smoke.sh ./nestnas
+      - name: Debug setup body quoting
+        run: |
+          T=$(mktemp -d)
+          ENCJSON=""
+          # Same quoting shape as scripts/smoke.sh line 46
+          x="$(printf '%s' "{\"username\":\"admin\",\"password\":\"password123\",\"quota_gb\":0.001,\"storage_path\":\"$T/store\"$ENCJSON}")"
+          echo "BODY: $x"
+          echo "$x" | python3 -m json.tool >/dev/null && echo "JSON OK" || echo "JSON BAD"
+          echo "TMP: $T"
