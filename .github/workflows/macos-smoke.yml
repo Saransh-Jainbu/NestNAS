@@ -25,13 +25,19 @@ jobs:
         run: ./scripts/smoke.sh ./nestnas
       - name: Smoke (encryption on)
         run: SMOKE_ENCRYPT=1 ./scripts/smoke.sh ./nestnas
-      - name: Debug setup body quoting
+      - name: Debug real setup request
         if: always()
         run: |
           T=$(mktemp -d)
-          ENCJSON=""
-          # Same quoting shape as scripts/smoke.sh line 46
-          x="$(printf '%s' "{\"username\":\"admin\",\"password\":\"password123\",\"quota_gb\":0.001,\"storage_path\":\"$T/store\"$ENCJSON}")"
-          echo "BODY: $x"
-          echo "$x" | python3 -m json.tool >/dev/null && echo "JSON OK" || echo "JSON BAD"
-          echo "TMP: $T"
+          NESTNAS_HOME="$T/home" ./nestnas serve --port 18080 --tls-port 18443 --setup-port 18081 --listen 127.0.0.1 >"$T/log" 2>&1 &
+          PID=$!
+          for i in $(seq 1 50); do curl -s -o /dev/null http://127.0.0.1:18080/api/status && break; sleep 0.2; done
+          echo "--- setup (storage under temp)"
+          curl -s -i -X POST -d "{\"username\":\"admin\",\"password\":\"password123\",\"quota_gb\":0.001,\"storage_path\":\"$T/store\"}" http://127.0.0.1:18080/api/setup
+          echo; echo "--- status after"
+          curl -s http://127.0.0.1:18080/api/status; echo
+          echo "--- setup (storage in realpath)"
+          echo "T=$T real=$(cd "$T" && pwd -P)"
+          echo "--- server log"
+          cat "$T/log"
+          kill $PID
