@@ -21,12 +21,7 @@ jobs:
           go version
       - name: Build
         run: make build
-      - name: Trace the real smoke script (setup phase only)
-        run: |
-          set +e
-          bash -x ./scripts/smoke.sh ./nestnas > trace.txt 2>&1 &
-          P=$!
-          sleep 20
-          kill $P; pkill -f "nestnas serve"
-          echo "TRACE-LINES: $(wc -l < trace.txt)"
-          grep -n -B3 -A8 "api/setup \|setup ok" trace.txt | head -100
+      - name: Smoke (encryption off)
+        run: ./scripts/smoke.sh ./nestnas
+      - name: Smoke (encryption on)
+        run: SMOKE_ENCRYPT=1 ./scripts/smoke.sh ./nestnas
