@@ -1,6 +1,11 @@
 #!/usr/bin/env bash
 # End-to-end smoke test: builds nothing, expects ./nestnas binary path in $1.
 set -u
+# No brace expansion. macOS ships bash 3.2, which brace-expands the JSON in -d "{\"a\":1,\"b\":2}" when it sits
+# inside "$(...)": one request turns into one per comma, setup never happens and every later check fails.
+set +B
+# macOS wc pads its numbers ("     100"), so string comparisons against 100 fail. Strip the padding.
+wc(){ command wc "$@" | tr -d ' '; }
 # SMOKE_ENCRYPT=1 runs the whole suite with at-rest encryption turned on (plus extra encryption checks).
 BIN=${1:-./nestnas}; PORT=${PORT:-18080}; TP=$((PORT+1)); SP=$((PORT+2)); ENC=${SMOKE_ENCRYPT:-0}
 T=$(mktemp -d)
@@ -479,7 +484,7 @@ chk "multi-select: cross-site form refused" "$(code -b $J -X POST -H 'Origin: ht
 
 # --- smart photo search (needs the model: SMOKE_SMART=<folder with tinyclip-8m files> SMOKE_PHOTOS=<folder of cat/dog/pizza/mountain/car jpgs>) ---
 if [ -n "${SMOKE_SMART:-}" ] && [ -d "${SMOKE_PHOTOS:-/nonexistent}" ]; then
-  mkdir -p "$T/home/models/tinyclip-8m" && cp "$SMOKE_SMART"/{config.json,tokenizer.json,model.safetensors} "$T/home/models/tinyclip-8m/"
+  mkdir -p "$T/home/models/tinyclip-8m" && for f in config.json tokenizer.json model.safetensors; do cp "$SMOKE_SMART/$f" "$T/home/models/tinyclip-8m/"; done
   for f in cat dog pizza mountain car; do $C -X PUT --data-binary @"$SMOKE_PHOTOS/$f.jpg" "$B/api/upload?path=/&name=$f.jpg" >/dev/null; done
   printf 'The quarterly budget report is due on Friday.' > "$T/note.txt"; $C -X PUT --data-binary @$T/note.txt "$B/api/upload?path=/&name=note.txt" >/dev/null
   chk "smart: off by default" "$($C $B/api/smart | grep -c '"enabled":false')" 1

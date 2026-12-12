@@ -1,5 +1,10 @@
 name: ci
-on: [push, pull_request]
+# A pull request from this repo fires both "push" and "pull_request" on every
+# push, so each job ran twice. Run on pull requests, and on main after a merge.
+on:
+  push:
+    branches: [main]
+  pull_request:
 jobs:
   lint:
     runs-on: ubuntu-latest
@@ -40,3 +45,13 @@ jobs:
       - run: SMOKE_ENCRYPT=1 ./scripts/smoke.sh ./nestnas.exe
       - run: go vet . && go build -tags production -ldflags "-s -w -H windowsgui" -o nestnas-desktop.exe .
         working-directory: desktop
+  macos:
+    runs-on: macos-latest   # bash 3.2 and BSD tools, like a user's Mac (see issue #56)
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with: { go-version: "1.27" }
+      - run: go vet ./... && go test ./...
+      - run: make build
+      - run: ./scripts/smoke.sh ./nestnas
+      - run: SMOKE_ENCRYPT=1 ./scripts/smoke.sh ./nestnas
