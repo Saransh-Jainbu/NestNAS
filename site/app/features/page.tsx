@@ -56,6 +56,38 @@ export default function Features() {
         <p className="lead">What NestNAS does, in one program on your own computer.</p>
       </section>
 
+      <section className="section tight wrap" aria-labelledby="how-it-works">
+        <h2 id="how-it-works" className="h-sm">How it works</h2>
+        <p className="muted">
+          Set up your own private cloud in four simple steps.
+        </p>
+        <ol className="grid4 how-it-works">
+          <li className="card">
+            <span className="ico"><Icon name="download" /></span>
+            <h3>1. Install NestNAS</h3>
+            <p>Download NestNAS for your computer or install it with one command.</p>
+          </li>
+          <li className="card">
+            <span className="ico"><Icon name="drive" /></span>
+            <h3>2. Set up storage</h3>
+            <p>Open the browser, choose a drive and storage limit, and select your encryption settings.</p>
+          </li>
+          <li className="card">
+            <span className="ico"><Icon name="qr" /></span>
+            <h3>3. Connect your devices</h3>
+            <p>Scan the QR code with the Android app or open NestNAS in your browser.</p>
+          </li>
+          <li className="card">
+            <span className="ico"><Icon name="photo" /></span>
+            <h3>4. Keep files at home</h3>
+            <p>Back up photos, access files and share them from your own drive.</p>
+          </li>
+        </ol>
+        <Link href="/download" className="more">
+          Get started <Icon name="arrow" size={16} />
+        </Link>
+      </section>
+
       {groups.map((g) => (
         <section key={g.title} className="section tight wrap">
           <h2 className="h-sm">{g.title}</h2>
