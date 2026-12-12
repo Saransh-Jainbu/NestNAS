@@ -26,6 +26,7 @@ jobs:
       - name: Smoke (encryption on)
         run: SMOKE_ENCRYPT=1 ./scripts/smoke.sh ./nestnas
       - name: Debug setup body quoting
+        if: always()
         run: |
           T=$(mktemp -d)
           ENCJSON=""
