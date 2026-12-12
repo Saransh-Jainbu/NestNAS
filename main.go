@@ -2,6 +2,7 @@
 package main
 
 import (
+	"errors"
 	"flag"
 	"fmt"
 	"os"
@@ -12,6 +13,7 @@ import (
 	"sync/atomic"
 	"syscall"
 
+	"github.com/Saransh-Jainbu/nestnas/internal/config"
 	"github.com/Saransh-Jainbu/nestnas/internal/service"
 	"github.com/Saransh-Jainbu/nestnas/pkg/app"
 )
@@ -60,6 +62,10 @@ func serve(args []string) {
 
 	in, err := app.Start(app.Options{Home: *home, Port: *port, TLSPort: *tlsPort, SetupPort: *setupPort, Listen: *addr, Version: version})
 	if err != nil {
+		if errors.Is(err, config.ErrLocked) {
+			fmt.Fprintln(os.Stderr, "NestNAS is already running with these settings.")
+			os.Exit(1)
+		}
 		fatal(err)
 	}
 	if exe, err := os.Executable(); err == nil {

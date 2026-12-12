@@ -184,8 +184,10 @@ func (i *Instance) Close() error {
 			}
 		}
 	}
-	if first == nil && i.settings != nil {
-		first = i.settings.Close()
+	if i.settings != nil {
+		if err := i.settings.Close(); first == nil {
+			first = err
+		}
 	}
 	return first
 }

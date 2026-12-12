@@ -56,7 +56,12 @@ func userCmd(args []string) {
 		}
 		os.Exit(1)
 	}
-	defer settingsLock.Close()
+	defer func() {
+		if err := settingsLock.Close(); err != nil {
+			fmt.Fprintln(os.Stderr, "Could not release the NestNAS settings lock.")
+			os.Exit(1)
+		}
+	}()
 
 	st, err := config.Open(*home)
 	if err != nil {
