@@ -24,4 +24,5 @@ jobs:
       - name: Smoke (encryption off)
         run: ./scripts/smoke.sh ./nestnas
       - name: Smoke (encryption on)
+        if: always()
         run: SMOKE_ENCRYPT=1 ./scripts/smoke.sh ./nestnas

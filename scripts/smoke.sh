@@ -4,6 +4,8 @@ set -u
 # No brace expansion. macOS ships bash 3.2, which brace-expands the JSON in -d "{\"a\":1,\"b\":2}" when it sits
 # inside "$(...)": one request turns into one per comma, setup never happens and every later check fails.
 set +B
+# macOS wc pads its numbers ("     100"), so string comparisons against 100 fail. Strip the padding.
+wc(){ command wc "$@" | tr -d ' '; }
 # SMOKE_ENCRYPT=1 runs the whole suite with at-rest encryption turned on (plus extra encryption checks).
 BIN=${1:-./nestnas}; PORT=${PORT:-18080}; TP=$((PORT+1)); SP=$((PORT+2)); ENC=${SMOKE_ENCRYPT:-0}
 T=$(mktemp -d)
