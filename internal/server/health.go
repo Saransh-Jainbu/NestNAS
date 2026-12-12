@@ -23,19 +23,19 @@ import (
 
 // Health monitor: live transfer speeds, drive usage/temperature/health, CPU, memory and battery.
 // Everything is read from the operating system with no extra software: /proc and /sys on Linux
-// (this file), system calls on Windows (health_windows.go, through the os* hooks).
+// (this file), system calls on Windows, and system tools and calls on macOS.
 // Detailed SMART data additionally needs the smartctl program and permission to use it; without
 // it the monitor says so instead of guessing.
 
 const monHistory = 120 // samples kept (one per second)
 
 type monSample struct {
-	T     int64   `json:"t"`
-	In    float64 `json:"in"`  // bytes/s received (uploads to the NAS)
-	Out   float64 `json:"out"` // bytes/s sent (downloads from the NAS)
-	DiskR float64 `json:"dr"`  // drive read bytes/s
-	DiskW float64 `json:"dw"`  // drive write bytes/s
-	CPU   float64 `json:"cpu"` // percent busy
+	T     int64    `json:"t"`
+	In    float64  `json:"in"`  // bytes/s received (uploads to the NAS)
+	Out   float64  `json:"out"` // bytes/s sent (downloads from the NAS)
+	DiskR float64  `json:"dr"`  // drive read bytes/s
+	DiskW float64  `json:"dw"`  // drive write bytes/s
+	CPU   *float64 `json:"cpu"` // percent busy
 }
 
 type monitor struct {
@@ -637,6 +637,8 @@ func healthAlerts(d driveReport, cpuT *float64, memPct float64, bat batteryInfo)
 }
 
 func (s *Server) sample() {
+	// Platform tools can wait for a measurement interval. Keep the history lock free.
+	percent, hasPercent := osCPUPercent()
 	now := time.Now()
 	in, out := atomic.LoadInt64(&s.mon.in), atomic.LoadInt64(&s.mon.out)
 	s.mon.mu.Lock()
@@ -665,9 +667,13 @@ func (s *Server) sample() {
 			}
 		}
 	}
-	if busy, total, ok := readCPU(); ok {
-		if s.mon.lastCPU[1] != 0 && total > s.mon.lastCPU[1] {
-			sm.CPU = 100 * float64(busy-s.mon.lastCPU[0]) / float64(total-s.mon.lastCPU[1])
+	if hasPercent {
+		sm.CPU = &percent
+	} else if busy, total, ok := readCPU(); ok {
+		lastBusy, lastTotal := s.mon.lastCPU[0], s.mon.lastCPU[1]
+		if lastTotal != 0 && total > lastTotal && busy >= lastBusy && busy-lastBusy <= total-lastTotal {
+			percent := 100 * float64(busy-lastBusy) / float64(total-lastTotal)
+			sm.CPU = &percent
 		}
 		s.mon.lastCPU = [2]uint64{busy, total}
 	}
@@ -697,6 +703,23 @@ func avgLast(h []monSample, f func(monSample) float64) float64 {
 		sum += f(x)
 	}
 	return sum / float64(n)
+}
+
+// avgCPU leaves a failed or uninitialized latest reading unavailable.
+func avgCPU(hist []monSample) *float64 {
+	if len(hist) == 0 || hist[len(hist)-1].CPU == nil {
+		return nil
+	}
+	var sum float64
+	var count float64
+	for _, sample := range hist[len(hist)-min(3, len(hist)):] {
+		if sample.CPU != nil {
+			sum += *sample.CPU
+			count++
+		}
+	}
+	avg := sum / count
+	return &avg
 }
 
 func (s *Server) monitorAPI(w http.ResponseWriter, r *http.Request, u config.User) {
@@ -764,7 +787,7 @@ func (s *Server) monitorAPI(w http.ResponseWriter, r *http.Request, u config.Use
 		"history": hist,
 		"system": map[string]interface{}{
 			"os": runtime.GOOS, "cpus": runtime.NumCPU(),
-			"cpu_pct":  avgLast(hist, func(x monSample) float64 { return x.CPU }),
+			"cpu_pct":  avgCPU(hist),
 			"cpu_temp": cpuT, "mem_total": total, "mem_used": total - avail, "mem_pct": memPct,
 			"load": load, "uptime": up, "nestnas_rss": selfRSS(), "battery": bat,
 		},

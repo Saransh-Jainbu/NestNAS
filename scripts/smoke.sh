@@ -622,6 +622,7 @@ chk "monitor: an upload is counted as received bytes" "$(python3 -c "a,b=map(int
 chk "monitor: a download is counted as sent bytes" "$(python3 -c "a,b=map(int,'$M0'.split());c,d=map(int,'$M1'.split());print('yes' if d-b>=300000 else 'no')")" yes
 chk "monitor: polling the monitor is not counted as traffic" "$(for i in 1 2 3; do $C $B/api/monitor >/dev/null; done; $C $B/api/monitor | python3 -c "import sys,json;d=json.load(sys.stdin);print(d['transfer']['total_in'],d['transfer']['total_out'])")" "$M1"
 chk "monitor: reports status, alerts, drive, history and system" "$($C $B/api/monitor | python3 -c "import sys,json;d=json.load(sys.stdin);print(all(k in d for k in ['status','alerts','transfer','drive','history','system']) and isinstance(d['alerts'],list))")" True
+chk "monitor: CPU reading is a percentage or unavailable" "$($C $B/api/monitor | python3 -c "import sys,json;v=json.load(sys.stdin)['system']['cpu_pct'];print(v is None or isinstance(v,(int,float)) and 0<=v<=100)")" True
 chk "monitor: the drive section has usage figures" "$($C $B/api/monitor | python3 -c "import sys,json;d=json.load(sys.stdin)['drive'];print(d['connected'] and d['total']>0 and d['free']>0)")" True
 chk "monitor: downloads still work after counting (range request)" "$($C -H 'Range: bytes=0-9' "$B/api/download?path=/speed.bin" | wc -c)" 10
 

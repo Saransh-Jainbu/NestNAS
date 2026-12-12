@@ -1268,6 +1268,9 @@ async function tabHealth() {
   const render = d => {
     const t = d.transfer, dr = d.drive, sy = d.system, sm = dr.smart;
     const pill = { ok: ["ok", "Healthy"], warn: ["bad", "Needs attention"], crit: ["bad", "Problem"] }[d.status] || ["ok", "Healthy"];
+    const cpu = sy.cpu_pct == null ? "Not available" : sy.cpu_pct.toFixed(0) + "%";
+    const memory = sy.mem_total > 0 ? sy.mem_pct.toFixed(0) + "%" : "Not available";
+    const memoryCapacity = sy.mem_total > 0 ? `${fmt(sy.mem_used)} of ${fmt(sy.mem_total)}` : "";
     const usedPct = dr.total ? 100 * (dr.total - dr.free) / dr.total : 0;
     const peak = Math.max(1e6, ...d.history.map(x => Math.max(x.in, x.out)));
     const dpeak = Math.max(1e6, ...d.history.map(x => Math.max(x.dr, x.dw)));
@@ -1278,8 +1281,8 @@ async function tabHealth() {
     <div class="tiles">
       ${tile("Download speed", rate(t.out_bps), `peak ${rate(t.peak_out)} · sent ${fmt(t.total_out)}`)}
       ${tile("Upload speed", rate(t.in_bps), `peak ${rate(t.peak_in)} · received ${fmt(t.total_in)}`)}
-      ${tile("Processor", sy.cpu_pct.toFixed(0) + "%", sy.cpu_temp != null ? sy.cpu_temp.toFixed(0) + " °C" : "temperature not available")}
-      ${tile("Memory", sy.mem_pct.toFixed(0) + "%", `${fmt(sy.mem_used)} of ${fmt(sy.mem_total)}`)}
+      ${tile("Processor", cpu, sy.cpu_temp != null ? sy.cpu_temp.toFixed(0) + " °C" : "temperature not available")}
+      ${tile("Memory", memory, memoryCapacity)}
     </div>
     <div class="card">${cardHead("wifi", `Transfer <em>speed</em>`)}
       <p class="small mute"><span style="color:var(--accent)">&#9679;</span> Download (from the NAS) &nbsp; <span style="color:var(--orange)">&#9679;</span> Upload (to the NAS) · last two minutes · scale up to ${rate(peak)}</p>
@@ -1287,17 +1290,17 @@ async function tabHealth() {
     </div>
     <div class="card">${cardHead("drive", `Storage <em>drive</em>`, `<span class="pill ${dr.connected ? "ok" : "bad"}">${dr.connected ? "Connected" : "Not connected"}</span>`)}
       <div class="trow" style="border-top:0"><div><b>${esc(dr.model || dr.device || "Storage drive")}</b><span>${[dr.kind, dr.usb ? "USB" : "", dr.removable ? "removable" : "", dr.fs, dr.read_only ? "read-only" : ""].filter(Boolean).join(" · ") || esc(dr.path)}</span></div></div>
-      <div class="trow"><div style="flex:1"><b>${fmt(dr.total - dr.free)} used of ${fmt(dr.total)}</b><span>${fmt(dr.free)} free</span>${gauge(usedPct, 80)}</div></div>
+      <div class="trow"><div style="flex:1">${dr.total > 0 ? `<b>${fmt(dr.total - dr.free)} used of ${fmt(dr.total)}</b><span>${fmt(dr.free)} free</span>${gauge(usedPct, 80)}` : "<b>Capacity not available</b>"}</div></div>
       <div class="trow"><div><b>Temperature</b><span>${dr.temp_c != null ? "" : esc(dr.temp_note || "Not reported")}</span></div><b>${dr.temp_c != null ? dr.temp_c.toFixed(0) + " °C" : "—"}</b></div>
-      <div class="trow"><div><b>Drive activity</b><span>Reading ${rate(dr.read_bps)} · writing ${rate(dr.write_bps)} · busy ${dr.busy_pct.toFixed(0)}%</span></div></div>
-      ${spark(d.history, ["dr", "dw"], ["var(--accent)", "var(--orange)"], dpeak)}
+      <div class="trow"><div><b>Drive activity</b><span>${dr.device ? `Reading ${rate(dr.read_bps)} · writing ${rate(dr.write_bps)} · busy ${dr.busy_pct.toFixed(0)}%` : "Not available"}</span></div></div>
+      ${dr.device ? spark(d.history, ["dr", "dw"], ["var(--accent)", "var(--orange)"], dpeak) : ""}
       <div class="trow"><div><b>Drive self-test (SMART)</b><span>${sm && sm.available ? (sm.passed === false ? "The drive reports that it is failing." : "The drive reports that it is healthy.") : esc(sm ? sm.reason : "Not available")}</span></div><b>${sm && sm.available ? (sm.passed === false ? "Failing" : "Passed") : "—"}</b></div>
       ${sm && sm.available ? `<div class="trow"><div><b>Details</b><span>${[sm.power_on_hours != null ? `${sm.power_on_hours} hours powered on` : "", sm.reallocated != null ? `${sm.reallocated} reallocated sectors` : "", sm.pending != null ? `${sm.pending} pending sectors` : "", sm.percent_used != null ? `${sm.percent_used}% of SSD life used` : "", sm.media_errors != null ? `${sm.media_errors} media errors` : ""].filter(Boolean).join(" · ") || "No details reported"}</span></div></div>` : ""}
     </div>
     <div class="card">${cardHead("user", `This <em>computer</em>`)}
-      <div class="trow" style="border-top:0"><div><b>Processor</b><span>${sy.cpus} cores${sy.load.length ? " · load " + esc(sy.load.slice(0, 3).join(" ")) : ""}</span></div><b>${sy.cpu_pct.toFixed(0)}%${sy.cpu_temp != null ? " · " + sy.cpu_temp.toFixed(0) + " °C" : ""}</b></div>
-      <div class="trow"><div style="flex:1"><b>Memory</b><span>${fmt(sy.mem_used)} of ${fmt(sy.mem_total)} · NestNAS uses ${fmt(sy.nestnas_rss)}</span>${gauge(sy.mem_pct, 80)}</div></div>
-      <div class="trow"><div><b>Running for</b><span>Time since the computer started</span></div><b>${dur(sy.uptime)}</b></div>
+      <div class="trow" style="border-top:0"><div><b>Processor</b><span>${sy.cpus} cores${sy.load.length ? " · load " + esc(sy.load.slice(0, 3).join(" ")) : ""}</span></div><b>${cpu}${sy.cpu_temp != null ? " · " + sy.cpu_temp.toFixed(0) + " °C" : ""}</b></div>
+      <div class="trow"><div style="flex:1"><b>Memory</b><span>${memoryCapacity || "Not available"}${sy.nestnas_rss > 0 ? " · NestNAS uses " + fmt(sy.nestnas_rss) : ""}</span>${sy.mem_total > 0 ? gauge(sy.mem_pct, 80) : ""}</div></div>
+      <div class="trow"><div><b>Running for</b><span>Time since the computer started</span></div><b>${sy.uptime > 0 ? dur(sy.uptime) : "Not available"}</b></div>
       ${sy.battery.present ? `<div class="trow"><div><b>Battery</b><span>${sy.battery.on_ac ? "Plugged in" : "On battery: the NAS goes offline if it runs out"} · ${esc(sy.battery.status)}</span></div><b>${sy.battery.percent}%</b></div>` : ""}
     </div>`;
   };

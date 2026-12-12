@@ -256,3 +256,5 @@ func osDiskStat(dev string) (diskStat, bool) {
 	}
 	return diskStat{rSect: read / 512, wSect: written / 512, ioMs: busyMs}, true
 }
+
+func osCPUPercent() (float64, bool) { return 0, false }

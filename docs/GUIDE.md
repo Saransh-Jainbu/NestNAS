@@ -185,5 +185,5 @@ The key-derivation code is checked against the official RFC test vectors and Ope
 - **Encryption** protects a stolen or unplugged drive and your Wi-Fi traffic, not an unlocked NAS with malware on it. Lose both the passphrase and the recovery key and the files are gone by design.
 - **Photos:** search and people read JPEG, PNG and GIF (not HEIC or WebP yet).
 - **Phones:** iPhone Safari can't upload in the background, so keep the Backup page open.
-- **Health:** most USB drives don't report temperature or SMART data; with `smartmontools` installed NestNAS can read them (usually needs root or administrator rights). Windows shows everything except the processor temperature, which Windows only gives to administrators. macOS shows fewer readings.
+- **Health:** most USB drives don't report temperature or SMART data; with `smartmontools` installed NestNAS can read them (usually needs root or administrator rights). Windows shows everything except the processor temperature, which Windows only gives to administrators. On macOS, Health shows CPU usage, estimated memory usage, battery status on laptops, and storage capacity and filesystem. macOS drive activity, temperature, and SMART readings are unavailable.
 - Each new device needs the certificate once; sessions end when NestNAS restarts; there is no "forgot password" yet.
