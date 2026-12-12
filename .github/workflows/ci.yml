@@ -1,5 +1,10 @@
 name: ci
-on: [push, pull_request]
+# A pull request from this repo fires both "push" and "pull_request" on every
+# push, so each job ran twice. Run on pull requests, and on main after a merge.
+on:
+  push:
+    branches: [main]
+  pull_request:
 jobs:
   lint:
     runs-on: ubuntu-latest
