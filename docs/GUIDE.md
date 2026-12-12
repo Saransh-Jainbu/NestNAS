@@ -177,13 +177,15 @@ On Windows, stop the scheduled task from Command Prompt or PowerShell:
 schtasks /End /TN NestNAS
 ```
 
+The Linux desktop app package installs `nestnas-desktop`, not the `nestnas` command. Desktop app users should download the `nestnas` binary for their system from the [latest release](https://github.com/Saransh-Jainbu/nestnas/releases/latest) and close the desktop app before resetting the password.
+
 Once stopped, reset the password:
 
 ```bash
-nestnas user reset-password admin
+nestnas user reset-password --home "PATH" admin
 ```
 
-Replace `admin` with the account name. The command uses NestNAS's default settings folder; pass `--home "PATH"` if the server uses a custom one. It verifies the settings exist, then takes a lock shared with the server so a reset cannot be overwritten by stale in-memory settings. The command asks for the new password twice without displaying it. Passwords must be at least 8 characters. Start the service again after the reset:
+Replace `admin` with the account name and `"PATH"` with the settings folder used by NestNAS. If NestNAS uses its default settings folder, you can omit `--home "PATH"` and run `nestnas user reset-password admin`. The command verifies the settings exist, then takes a lock shared with the server so a reset cannot be overwritten by stale in-memory settings. It asks for the new password twice without displaying it. Passwords must be at least 8 characters. Start the service or desktop app again after the reset:
 
 ```bash
 # Linux (systemd user service)
