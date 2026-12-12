@@ -1,0 +1,28 @@
+# Runs the end-to-end smoke test on a real Mac, with the bash that ships
+# with macOS (3.2). Started by hand, or by pushing to a ci/macos-* branch.
+name: macos-smoke
+on:
+  workflow_dispatch:
+  push:
+    branches: ["ci/macos-*"]
+jobs:
+  smoke:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with: { go-version-file: go.mod }
+      - name: Versions
+        run: |
+          /bin/bash --version | head -1
+          curl --version | head -1
+          openssl version
+          python3 --version
+          go version
+      - name: Build
+        run: make build
+      - name: Smoke (encryption off)
+        run: ./scripts/smoke.sh ./nestnas
+      - name: Smoke (encryption on)
+        if: always()
+        run: SMOKE_ENCRYPT=1 ./scripts/smoke.sh ./nestnas
