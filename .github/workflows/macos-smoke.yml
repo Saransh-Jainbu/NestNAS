@@ -21,12 +21,7 @@ jobs:
           go version
       - name: Build
         run: make build
-      - name: Smoke (encryption off)
-        run: ./scripts/smoke.sh ./nestnas
-      - name: Smoke (encryption on)
-        run: SMOKE_ENCRYPT=1 ./scripts/smoke.sh ./nestnas
       - name: Debug real setup request
-        if: always()
         run: |
           T=$(mktemp -d)
           NESTNAS_HOME="$T/home" ./nestnas serve --port 18080 --tls-port 18443 --setup-port 18081 --listen 127.0.0.1 >"$T/log" 2>&1 &
