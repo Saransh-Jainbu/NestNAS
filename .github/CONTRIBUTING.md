@@ -8,7 +8,7 @@ Read [`AGENTS.md`](../AGENTS.md) before changing server code: it lists the hard 
 
 You need:
 
-- [Go 1.27 or newer](https://go.dev/dl/) (check with `go version`; many Linux package managers ship an older one)
+- [Go 1.27.5 or newer](https://go.dev/dl/) (check with `go version`; many Linux package managers ship an older one)
 - `git` and `make`
 - `curl`, `python3` and `openssl` for the end-to-end tests
 
