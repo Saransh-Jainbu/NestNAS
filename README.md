@@ -21,6 +21,7 @@ NestNAS turns a laptop, an old PC or a Raspberry Pi into a home NAS. Your files 
 
 - **Files, everywhere:** a web file manager that works on any phone or computer, plus a network drive for Finder, Explorer and Linux.
 - **Image and video backup:** back up images and videos from any device over Wi-Fi. It skips what's already there and never overwrites.
+- **Movies:** videos in your `Movies` folder with posters, TV shows grouped by season, subtitles, audio tracks and resume. With [ffmpeg](https://ffmpeg.org) installed, MKV, AVI and others play too.
 - **Photo search and people:** find photos by what's in them ("beach at sunset") and group them by face. All of it runs on your computer.
 - **Phones in seconds:** scan a QR code on the screen to connect a phone.
 - **Android app:** open NestNAS like any other app. Scan one QR code to pair, with no certificate to install.

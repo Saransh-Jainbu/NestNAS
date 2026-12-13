@@ -189,6 +189,51 @@ chk "view: range returns exactly the bytes asked for" "$(curl -s -b $J -H 'Range
 chk "view: range content matches the original" "$(curl -s -b $J -H 'Range: bytes=10-19' "$B/api/view?path=/clip.mp4" | cmp -s - <(tail -c +11 $T/clip.mp4 | head -c 10) && echo same || echo different)" same
 chk "view: traversal stays in the jail" "$(code -b $J "$B/api/view?path=/../../../../etc/hostname.txt")" 404
 chk "view: another user cannot see my file" "$(code -b $BJ "$B/api/view?path=/pic.png")" 404
+# --- movies: library, subtitles, position, and converted playback when ffmpeg is installed ---
+$C -X POST -d '{"path":"/Movies"}' $B/api/mkdir >/dev/null
+printf '1\n00:00:01,000 --> 00:00:02,000\nsmoke subtitle\n' > "$T/sm.srt"
+HAVEFF=""; command -v ffmpeg >/dev/null 2>&1 && command -v ffprobe >/dev/null 2>&1 && HAVEFF=1
+if [ -n "$HAVEFF" ]; then
+  ffmpeg -y -v error -f lavfi -i color=size=160x90:rate=8 -f lavfi -i anullsrc=r=22050:cl=mono -t 14 -c:v mpeg4 -b:v 20k -c:a mp2 -b:a 16k "$T/sm.mkv"
+else
+  head -c 4000 /dev/urandom > "$T/sm.mkv"
+fi
+$C -X PUT --data-binary @$T/sm.mkv "$B/api/upload?path=/Movies&name=Smoke.Film.2001.mkv" >/dev/null
+$C -X PUT --data-binary @$T/sm.srt "$B/api/upload?path=/Movies&name=Smoke.Film.2001.en.srt" >/dev/null
+MV="path=/Movies/Smoke.Film.2001.mkv"
+chk "movies: unauthenticated -> 401" "$(code "$B/api/movies")" 401
+chk "movies: the video is listed with title and year" "$($C "$B/api/movies" | grep -c '"title":"Smoke Film","year":2001')" 1
+chk "movies: subtitle file served as WebVTT" "$($C "$B/api/movies/subs?$MV&id=f:Smoke.Film.2001.en.srt" | grep -c '00:00:01.000 --> 00:00:02.000')" 1
+chk "movies: subtitle id can't reach other files" "$(code -b $J "$B/api/movies/subs?$MV&id=f:../notes.txt")" 404
+chk "movies: traversal stays in the jail" "$(code -b $J "$B/api/movies/info?path=/../../../../etc/hostname.mkv")" 404
+chk "movies: not a video -> 404" "$(code -b $J "$B/api/movies/info?path=/notes.txt")" 404
+chk "movies: another user cannot see my video" "$(code -b $BJ "$B/api/movies/info?$MV")" 404
+chk "movies: position saved" "$(code -b $J -X POST -d '{"path":"/Movies/Smoke.Film.2001.mkv","position":45,"duration":600}' $B/api/movies/position)" 200
+chk "movies: position listed" "$($C "$B/api/movies" | grep -c '"position":45,"duration":600')" 1
+chk "movies: position from another origin refused" "$(code -b $J -H 'Origin: https://evil.example.com' -X POST -d '{}' $B/api/movies/position)" 403
+# TV episodes: grouped by show, with a next episode and a watched mark
+$C -X PUT --data-binary @$T/sm.srt "$B/api/upload?path=/Movies&name=Smoke.Show.S01E01.mkv" >/dev/null
+$C -X PUT --data-binary @$T/sm.srt "$B/api/upload?path=/Movies&name=Smoke.Show.S01E02.mkv" >/dev/null
+chk "movies: episodes carry their show and number" "$($C "$B/api/movies" | grep -c '"show":"Smoke Show","season":1,"episode":2')" 1
+chk "movies: the next episode is offered" "$($C "$B/api/movies/info?path=/Movies/Smoke.Show.S01E01.mkv" | grep -c '"next":{"path":"/Movies/Smoke.Show.S01E02.mkv"')" 1
+chk "movies: marked as watched" "$(code -b $J -X POST -d '{"path":"/Movies/Smoke.Show.S01E01.mkv","watched":true}' $B/api/movies/watched)" 200
+chk "movies: watched is listed" "$($C "$B/api/movies" | grep -c '"watched":true')" 1
+chk "movies: watched needs sign-in" "$(code -X POST -d '{}' $B/api/movies/watched)" 401
+chk "movies: watched refuses a path outside the folder" "$(code -b $J -X POST -d '{"path":"/../../x.mkv","watched":true}' $B/api/movies/watched)" 400
+if [ -n "$HAVEFF" ]; then
+  MQ="$MV&h=0&a=0&s=&v=smoke"
+  chk "movies: playlist covers the whole video" "$($C "$B/api/movies/hls?$MQ" | grep -c '^segment?')" 3
+  chk "movies: converted header" "$($C "$B/api/movies/segment?$MQ&n=init" | head -c 12 | tail -c 8 | head -c 4)" ftyp
+  chk "movies: converted part" "$($C "$B/api/movies/segment?$MQ&n=1" | head -c 8 | tail -c 4)" moof
+  chk "movies: seeking restarts at the right part" "$($C "$B/api/movies/segment?$MQ&n=0" | head -c 8 | tail -c 4)" moof
+  chk "movies: part past the end -> 404" "$(code -b $J "$B/api/movies/segment?$MQ&n=3")" 404
+  chk "movies: unauthenticated part -> 401" "$(code "$B/api/movies/segment?$MQ&n=0")" 401
+  chk "movies: poster made from the video" "$($C "$B/api/movies/poster?$MV" | head -c2 | od -An -tx1 | tr -d ' \n')" ffd8
+  chk "movies: player closed" "$(code -b $J -X POST -d '{"v":"smoke"}' $B/api/movies/stop)" 200
+else
+  echo "SKIP movies: converted playback (ffmpeg is not installed)"
+fi
+$C -X POST -d '{"path":"/Movies"}' $B/api/delete >/dev/null; $C -X POST -d '{}' $B/api/trash/empty >/dev/null # leave the quota as it was
 chk "thumb: unauthenticated -> 401" "$(code "$B/api/thumb?path=/pic.png")" 401
 chk "thumb: png -> jpeg" "$(hdr "$B/api/thumb?path=/pic.png&w=100" | grep -ci '^content-type: image/jpeg')" 1
 chk "thumb: valid JPEG bytes" "$(curl -s -b $J "$B/api/thumb?path=/pic.png&w=100" | head -c2 | od -An -tx1 | tr -d ' \n')" ffd8

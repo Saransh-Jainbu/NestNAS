@@ -51,6 +51,7 @@ internal/
     encryption*.go        at-rest encryption: content I/O, lock/unlock API, on/off conversion
     photos_*.go           smart photo search models and index, people (faces)
     search.go             the Search tab (names, text, photos, people)
+    movies*.go            Movies tab: library, subtitles, resume; converted playback with ffmpeg
     health.go             Health tab: speeds, drive, CPU, memory, battery, alerts
     network*.go           Network tab, Tailscale status
     devsetup.go           the certificate-only device-setup port
@@ -180,6 +181,15 @@ Tabs have addresses (`#files`, `#connect`, `#account`…), so reload and back/fo
 ## Storage drive safety
 
 `storageOK()` (storage_drive.go) checks `<storage>/users` exists **freshly on every request** and that `<storage>/.nestnas-id` matches `config.StorageID` (marker read cached 2s). If not, `tryRelocate` scans `placesFn()` drives for `<mount>/<StorageSub>/.nestnas-id` and updates the storage path, so a drive replugged at a different mount point resumes by itself. `authed`, WebDAV and share links return 503 when storage is missing. **Never use `MkdirAll` on a path that includes the storage root** (`userRoot` and `mkdirChain` use per-component `os.Mkdir`), or a just-unplugged drive's empty mount point would be silently recreated on the internal disk. Tests: `storage_test.go` and the "drive gone / back / wrong drive" smoke checks. Drive discovery for the setup picker is `storage_places.go`.
+
+## Movies (`movies.go`, `movies_stream.go`)
+
+- ffmpeg and ffprobe are **optional** (looked up on each use; `NESTNAS_FFMPEG=off` disables). Everything but conversion must work without them.
+- Every ffmpeg call goes through `s.ffCommand`: the input format is forced from the extension and `-protocol_whitelist` is set, so a playlist disguised as a video is never followed. Encrypted files are served to it from a loopback listener whose secret goes in the environment, never on the command line.
+- Converted video is fragmented MP4 cut into 6 s parts and kept in memory only. One ffmpeg per viewer, at most `maxStreams`, held back when it runs ahead, stopped when idle, on lock and on player close.
+- The player uses Media Source wherever the browser has it and native HLS only where it doesn't (iPhone). Safari 27's native player on a Mac/iPad user agent asked for the first part forever; iPhone playback is untested.
+- A video's length comes from its picture and sound tracks, not the container, which a late subtitle can stretch. The player waits forever for parts past the picture.
+- A part asked of a stream that was replaced answers 409; the player asks again unless it was closed.
 
 ## Features worth knowing before you touch them
 

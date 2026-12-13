@@ -253,6 +253,7 @@ func (s *Server) rename(w http.ResponseWriter, r *http.Request, u config.User) {
 		jerr(w, 500, "rename failed")
 		return
 	}
+	s.moveWatch(u.Name, d.Path, path.Join(path.Dir(path.Clean("/"+d.Path)), d.Name))
 	jsonOut(w, 200, map[string]bool{"ok": true})
 }
 

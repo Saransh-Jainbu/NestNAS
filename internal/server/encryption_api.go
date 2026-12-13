@@ -84,6 +84,7 @@ func (s *Server) vaultLock(w http.ResponseWriter, r *http.Request, u config.User
 		return
 	}
 	s.vault.Lock()
+	s.stopStreams(nil) // converted video still in memory goes with the key
 	s.mu.Lock()
 	s.autoAt = time.Now().Add(time.Hour) // a manual lock must stick: no auto-unlock until restart
 	s.mu.Unlock()

@@ -6,6 +6,7 @@ Everything beyond the [README](../README.md): installing on each system, connect
 - [Connect a phone](#connect-a-phone)
 - [Network drive (WebDAV)](#network-drive-webdav)
 - [External drives](#external-drives)
+- [Movies](#movies)
 - [Smart search and people](#smart-search-and-people)
 - [Updates](#updates)
 - [Forgotten password](#forgotten-password)
@@ -134,6 +135,32 @@ Unplug and replug whenever you like:
 
 **Moving the storage** (Settings → Storage location) copies only NestNAS's own data to the new folder, checks the copy, then switches over. The old copy is kept unless you tick "delete".
 
+## Movies
+
+Put videos in a folder called `Movies` at the top of your files; subfolders are fine. The **Movies** tab lists them, remembers where you stopped, and plays them on phones, tablets and computers.
+
+- **Names:** `The Matrix (1999).mkv` shows as "The Matrix", 1999.
+- **TV shows:** files with a season and episode in the name (`From.S01E02.mkv` or `From 1x02.mkv`) are grouped into one card per show. A file named only `S01E02.mkv` takes the show's name from its folder.
+- **Continue watching:** what you have not finished, and the next episode of a show. When an episode ends, the next one starts after 10 seconds unless you cancel.
+- **Watched:** ticked when you reach the end. The tick on each card also marks or unmarks it by hand.
+- **Posters:** a picture with the same name (`The Matrix (1999).jpg`), or `poster.jpg` in a folder that holds one video. Otherwise a frame from the video.
+- **Subtitles:** `.srt`, `.vtt`, `.ass` or `.ssa` files with the same name (`Film.en.srt`), or a `Subs` folder beside a single video, plus the tracks inside the file. **−0.5s / +0.5s** fixes timing.
+- **Audio:** choose the track from the menu. Surround sound is kept up to 5.1 when converting.
+
+**ffmpeg** is optional. Without it, only formats your browser already plays work (usually MP4 and WebM). With it installed on the computer that runs NestNAS, everything else is converted while you watch:
+
+```bash
+sudo apt install ffmpeg      # Ubuntu, Debian, Raspberry Pi OS
+brew install ffmpeg          # macOS
+winget install ffmpeg        # Windows (restart NestNAS afterwards)
+```
+
+- **Original** in the quality menu plays your file untouched, at full quality. It is offered when the device can play it.
+- Converting is heavy work for the computer. If playback stutters, choose 720p or 480p. At most two videos are converted at once.
+- Converted video is held in memory only, so encrypted storage stays encrypted on the drive.
+- HDR films are converted to normal colours, if your ffmpeg has the `zscale` filter (the Ubuntu and Debian packages do). Without it they look pale.
+- Picture subtitles (Blu-ray, DVD) restart the video when switched on.
+
 ## Smart search and people
 
 Optional, and off until an admin switches it on in the **Search** tab.
@@ -223,7 +250,7 @@ The key-derivation code is checked against the official RFC test vectors and Ope
 ## Known limitations
 
 - **Early software:** no independent security audit yet, and the encryption format is NestNAS's own.
-- **Mostly tested on Ubuntu Linux and Windows 11.** On Windows the unit tests and the full end-to-end test (with and without encryption) pass, and the program and desktop window were run. Not yet tried there: autostart (Task Scheduler), the installer script, updating in place, and mapping the network drive in File Explorer. On macOS the unit tests and the full end-to-end test (with and without encryption) pass, including on an Apple silicon Mac, but everyday use (smart search and people, the installer, autostart, updating in place, external drives and the Finder network drive) hasn't been checked. The Raspberry Pi builds are published but haven't been run on real hardware; the same goes for Tailscale and iPhone and Mac clients.
+- **Mostly tested on Ubuntu Linux and Windows 11.** On Windows the unit tests and the full end-to-end test (with and without encryption) pass, and the program and desktop window were run. Not yet tried there: autostart (Task Scheduler), the installer script, updating in place, and mapping the network drive in File Explorer. On macOS the unit tests and the full end-to-end test (with and without encryption) pass, including on an Apple silicon Mac, but everyday use (smart search and people, the installer, autostart, updating in place, external drives and the Finder network drive) hasn't been checked. The Raspberry Pi builds are published but haven't been run on real hardware; the same goes for Tailscale and iPhone and Mac clients, apart from movie playback in Safari on one Mac or iPad.
 - **Not a backup of the drive:** versions and snapshots live on the same drive. Keep a second copy of anything irreplaceable.
 - **Encryption** protects a stolen or unplugged drive and your Wi-Fi traffic, not an unlocked NAS with malware on it. Lose both the passphrase and the recovery key and the files are gone by design.
 - **Photos:** search and people read JPEG, PNG and GIF (not HEIC or WebP yet).
