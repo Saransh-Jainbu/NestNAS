@@ -1,4 +1,4 @@
-package main
+package cli
 
 import (
 	"errors"
@@ -24,7 +24,8 @@ var (
 	errPasswordSave     = errors.New("Could not save the password. Check the settings folder permissions.")
 )
 
-func userCmd(args []string) {
+// User runs `nestnas user reset-password`.
+func User(args []string) {
 	if len(args) == 0 || args[0] != "reset-password" {
 		fmt.Fprintln(os.Stderr, "Usage: nestnas user reset-password [--home DIR] <name>")
 		os.Exit(2)

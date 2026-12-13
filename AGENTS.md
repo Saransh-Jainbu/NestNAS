@@ -29,12 +29,13 @@ On Windows, run the same tests natively in Git Bash: `go vet ./... && go test ./
 ## Layout
 
 ```
-main.go, restart_*.go   CLI (serve | service | version); restarting into an installed update
+main.go                 command line entry point (it stays at the root for `go install`)
 install.sh, install.ps1 one-line installers (their URLs are published; keep them at the root)
 pkg/app                 public, stdlib-only API to embed the server (used by desktop/)
 android/                Android app (WebView, QR pairing, pinned NestNAS CA); built in CI
 desktop/                native window (separate Go module, Wails) and its .deb packaging
 internal/
+  cli/                  the commands: serve, service, user reset-password, restart after an update
   server/               HTTP API and dashboard hosting (one package, files grouped by prefix):
     server.go             Server struct, routes, middleware, JSON helpers
     auth.go               sessions, setup, login, /api/me, password
