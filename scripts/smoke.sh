@@ -485,6 +485,15 @@ chk "versions: the hidden folder is unreachable" "$(code -b $J "$B/api/list?path
 chk "versions: even with different letter case" "$(code -b $J "$B/api/list?path=/.VERSIONS")" 400
 chk "versions: snapshots folder is unreachable" "$(code -b $J "$B/api/download?path=/.snapshots/m")" 400
 
+# NestNAS trusts what is in its own folders, so no user action may create one
+$C -X POST -d '{"path":"/planted"}' $B/api/mkdir >/dev/null
+chk "reserved: rename to a hidden folder's name is refused" "$(code -b $J -X POST -d '{"path":"/planted","name":".search"}' $B/api/rename)" 400
+chk "reserved: upload with a hidden folder's name is refused" "$(code -b $J -X PUT --data-binary x "$B/api/upload?path=/&name=.search")" 400
+$C -X POST -d '{"path":"/planted/.search"}' $B/api/mkdir >/dev/null
+chk "reserved: moving one to the top is refused" "$($C -X POST -d '{"paths":["/planted/.search"],"to":"/"}' $B/api/move | grep -c '"moved":0')" 1
+chk "reserved: it was not created" "$([ -e "$UD/.search" ] && echo present || echo absent)" absent
+$C -X POST -d '{"path":"/planted"}' $B/api/delete >/dev/null
+
 put snapfile.txt "snap-original"
 S1=$($C -X POST -d '{"name":"before change"}' $B/api/snapshots/create | python3 -c "import sys,json;print(json.load(sys.stdin)['id'])")
 chk "snapshots: created" "$([ -n "$S1" ] && echo yes)" yes
@@ -690,6 +699,10 @@ if [ "$ENC" = 0 ]; then
   chk "toggle: file is plain on disk to start with" "$(grep -c convert-marker-AAA "$T/store/users/admin/cv.txt")" 1
   chk "toggle: short passphrase refused" "$(code -b $J -X POST -d '{"mode":"encrypt","passphrase":"short"}' $B/api/vault/convert)" 400
   chk "toggle: login password refused as passphrase" "$(code -b $J -X POST -d '{"mode":"encrypt","passphrase":"password123"}' $B/api/vault/convert)" 400
+  # a trashed folder holding a file that shares its name with the trash's own record
+  $C -X POST -d '{"path":"/proj"}' $B/api/mkdir >/dev/null
+  echo "user-meta-DDD" > "$T/meta.txt"; $C -X PUT --data-binary @$T/meta.txt "$B/api/upload?path=/proj&name=meta.json" >/dev/null
+  $C -X POST -d '{"path":"/proj"}' $B/api/delete >/dev/null
   R=$($C -X POST -d "{\"mode\":\"encrypt\",\"passphrase\":\"$PASS_PHRASE\"}" $B/api/vault/convert)
   chk "toggle: turning encryption on returns a recovery key" "$(echo "$R" | grep -c '"recovery_key":"')" 1
   waitconv
@@ -704,6 +717,7 @@ if [ "$ENC" = 0 ]; then
   chk "toggle: turning encryption off" "$(code -b $J -X POST -d "{\"mode\":\"decrypt\",\"passphrase\":\"$PASS_PHRASE\"}" $B/api/vault/convert)" 200
   waitconv
   chk "toggle: files are plain on disk again" "$(grep -c convert-marker-AAA "$T/store/users/admin/cv.txt")$(grep -c new-after-on-BBB "$T/store/users/admin/cv2.txt")" 11
+  chk "toggle: a trashed meta.json of the user's was decrypted too" "$(grep -rl user-meta-DDD "$T/store/users/admin/.trash" | wc -l)" 1
   chk "toggle: key file removed" "$([ -e "$T/store/.nestnas-vault" ] && echo present || echo gone)" gone
   chk "toggle: status says not encrypted" "$(curl -s $B/api/status | grep -c '"encrypted":true')" 0
   chk "toggle: app still opens the file" "$($C "$B/api/download?path=/cv.txt")" convert-marker-AAA

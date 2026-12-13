@@ -28,7 +28,10 @@ const (
 	versionsDays = 90
 )
 
+// internalName reports whether n names one of NestNAS's own folders. Case is ignored, and so are
+// trailing dots and spaces, which Windows and some drive formats drop from names.
 func internalName(n string) bool {
+	n = strings.TrimRight(n, ". ")
 	return strings.EqualFold(n, trashName) || strings.EqualFold(n, versionsName) || strings.EqualFold(n, snapshotsName) || strings.EqualFold(n, searchName)
 }
 

@@ -6,6 +6,7 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"regexp"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -45,16 +46,24 @@ func (c *converter) update(f func(p *convProgress)) {
 	f(&c.p)
 }
 
-// convSkip lists files that are never converted: unfinished uploads and the trash metadata.
-func convSkip(p string, name string) bool {
-	if strings.HasPrefix(name, ".") && (strings.HasSuffix(name, ".part") || strings.HasPrefix(name, ".nestnas")) {
+// tempName matches the temporary files NestNAS writes (see the os.CreateTemp calls).
+var tempName = regexp.MustCompile(`^\.(upload|dav|restore|convert|seg|face|people)-[0-9]+\.part$`)
+
+// convSkip lists files that are never converted: unfinished temporary files, and NestNAS's own
+// trash, version and snapshot records. rel is the path inside <storage>/users. It must match exact
+// places only: a user's file that is skipped stays encrypted after the key is deleted.
+func convSkip(rel string) bool {
+	part := strings.Split(filepath.ToSlash(rel), "/") // user, then the path in their folder
+	name := part[len(part)-1]
+	switch {
+	case tempName.MatchString(name):
 		return true
+	case len(part) == 4 && part[1] == trashName, len(part) == 5 && part[1] == versionsName:
+		return name == "meta.json"
+	case len(part) == 4 && part[1] == snapshotsName && part[2] == "m":
+		return strings.HasSuffix(name, ".json")
 	}
-	sp := filepath.ToSlash(p)
-	if strings.Contains(sp, "/"+snapshotsName+"/") && strings.HasSuffix(name, ".json") {
-		return true // snapshot manifests
-	}
-	return name == "meta.json" && (strings.Contains(sp, "/"+trashName+"/") || strings.Contains(sp, "/"+versionsName+"/"))
+	return false
 }
 
 // convertFiles walks every user's files and rewrites each one that is in the wrong form.
@@ -62,7 +71,10 @@ func convSkip(p string, name string) bool {
 func (s *Server) convertFiles(mode string, count bool) (seen, failed int, lastErr error) {
 	root := filepath.Join(s.st.StoragePath(), "users")
 	_ = filepath.WalkDir(root, func(p string, d os.DirEntry, err error) error {
-		if err != nil || d.IsDir() || d.Type()&os.ModeSymlink != 0 || !d.Type().IsRegular() || convSkip(p, d.Name()) {
+		if err != nil || d.IsDir() || d.Type()&os.ModeSymlink != 0 || !d.Type().IsRegular() {
+			return nil
+		}
+		if rel, err := filepath.Rel(root, p); err != nil || convSkip(rel) {
 			return nil
 		}
 		fi, err := d.Info()

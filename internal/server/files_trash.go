@@ -45,9 +45,9 @@ type trashItem struct {
 
 // inTrash reports whether a user-supplied path points into one of NestNAS's own hidden folders
 // (trash, file versions, snapshots). Those are only reachable through their own API endpoints.
-// The comparison ignores case because external drives (exFAT, NTFS) are case-insensitive.
+// internalName says which spellings count; on Windows a backslash separates folders too.
 func inTrash(rel string) bool {
-	first, _, _ := strings.Cut(strings.TrimPrefix(path.Clean("/"+rel), "/"), "/")
+	first, _, _ := strings.Cut(strings.TrimPrefix(path.Clean("/"+filepath.ToSlash(rel)), "/"), "/")
 	return internalName(first)
 }
 

@@ -70,6 +70,15 @@ func readManifest(root, id string) (*snapManifest, error) {
 	if err := json.Unmarshal(b, &m); err != nil {
 		return nil, err
 	}
+	// The manifest is a file on the drive, so nothing in it goes into a path unchecked. A bad
+	// entry is dropped on its own: rejecting the whole snapshot would let gcObjects delete the
+	// good copies it refers to.
+	for rel, e := range m.Files {
+		if !snapIDRe.MatchString(e.Obj) {
+			delete(m.Files, rel)
+		}
+	}
+	m.ID = id
 	return &m, nil
 }
 

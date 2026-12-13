@@ -527,7 +527,7 @@ func (s *Server) peoplePhotos(w http.ResponseWriter, r *http.Request, u config.U
 	for path, ph := range fx.photos {
 		for _, f := range ph.Faces {
 			if fx.pd.Assign[f.Key] == id {
-				if _, err := os.Lstat(filepath.Join(root, filepath.FromSlash(strings.TrimPrefix(path, "/")))); err == nil {
+				if _, err := os.Lstat(storedPath(root, path)); err == nil {
 					items = append(items, item{path, filepath.Base(path), f.Key, ph.MTime / 1e9})
 				}
 				break
