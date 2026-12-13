@@ -10,7 +10,12 @@ import (
 	"encoding/hex"
 )
 
-const iterations = 200_000
+// Iterations is the PBKDF2 cost of new password hashes. Hashes made before it was recorded used
+// LegacyIterations; they are upgraded at the next sign-in.
+const (
+	Iterations       = 600_000
+	LegacyIterations = 200_000
+)
 
 // PBKDF2 derives keyLen bytes using PBKDF2-HMAC-SHA256 (RFC 8018).
 func PBKDF2(password, salt []byte, iter, keyLen int) []byte {
@@ -50,15 +55,15 @@ func NewSalt() string {
 	return hex.EncodeToString(b)
 }
 
-// Hash returns the hex hash of password with the given hex salt.
-func Hash(password, saltHex string) string {
+// Hash returns the hex hash of password with the given hex salt and iteration count.
+func Hash(password, saltHex string, iter int) string {
 	salt, _ := hex.DecodeString(saltHex)
-	return hex.EncodeToString(pbkdf2([]byte(password), salt, iterations))
+	return hex.EncodeToString(pbkdf2([]byte(password), salt, iter))
 }
 
 // Verify checks password against a stored hash in constant time.
-func Verify(password, saltHex, wantHex string) bool {
-	got := Hash(password, saltHex)
+func Verify(password, saltHex, wantHex string, iter int) bool {
+	got := Hash(password, saltHex, iter)
 	return subtle.ConstantTimeCompare([]byte(got), []byte(wantHex)) == 1
 }
 

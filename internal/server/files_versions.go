@@ -226,10 +226,12 @@ func (s *Server) versionRestore(w http.ResponseWriter, r *http.Request, u config
 		jerr(w, 404, "that version no longer exists")
 		return
 	}
-	if used := s.usedBytes(u.Name, root, true); used+fi.Size() > u.QuotaBytes {
+	release, fits := s.reserve(u, root, fi.Size())
+	if !fits {
 		jerr(w, 413, "Not enough space left in your NAS allowance")
 		return
 	}
+	defer release()
 	if ex, err := os.Lstat(abs); err == nil && ex.IsDir() {
 		jerr(w, 409, "A folder with that name exists")
 		return

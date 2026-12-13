@@ -621,7 +621,7 @@ async function boot() {
   const st = await api("/api/status");
   const ht = tabFromHash(); if (ht) state.tab = ht;
   state.moving = !!st.moving;
-  if (st.setup_needed) return viewSetup();
+  if (st.setup_needed) return st.setup_here ? viewSetup() : viewSetupElsewhere(st.setup_url);
   state.storageOk = st.storage_ok !== false; state.encrypted = !!st.encrypted; state.tls = !!st.tls;
   if (!st.logged_in) return viewLogin();
   state.lockedShown = state.locked = !!st.locked;
@@ -632,6 +632,11 @@ async function boot() {
 /* ---------------- first run, login, lock ---------------- */
 const authShell = (eyebrow, title, inner) => `<div class="auth"><div class="auth-in"><div class="auth-brand">${NEST}<span>NestNAS</span></div>
   <div class="card auth-card"><div class="eyebrow mono">${eyebrow}</div><h1>${title}</h1>${inner}</div></div></div>`;
+
+function viewSetupElsewhere(url) {
+  $app.innerHTML = authShell("Setup", "Set up <em>NestNAS</em>", `<p class="mute">For safety, setup only works on the computer NestNAS runs on. Open <b>${esc(url)}</b> there, finish setup, then reload this page.</p><button class="fullbtn" id="again">Reload</button>`);
+  $("again").onclick = () => location.reload();
+}
 
 function viewSetup() {
   $app.innerHTML = authShell("Setup", "Set up <em>NestNAS</em>", `
@@ -993,7 +998,7 @@ async function tabFiles() {
       if (a === "mv") moveDialog([full]);
       if (a === "rn") { const n = prompt("New name", it.name); if (n && n !== it.name) { await api("/api/rename", { body: { path: full, name: n } }); tabFiles(); } }
       if (a === "rm") { if (confirm(`Move "${it.name}" to the trash? You can restore it later.`)) { await api("/api/delete", { body: { path: full } }); tabFiles(); } }
-      if (a === "sh") { const h = prompt("Link expires after how many hours? (0 = never)", "24"); if (h === null) return; const r = await api("/api/share", { body: { path: full, hours: +h || 0 } }); const link = location.origin + r.url; try { await navigator.clipboard.writeText(link); toast("Link copied: " + link); } catch (e) { prompt("Copy this link:", link); } }
+      if (a === "sh") { const h = prompt("Link expires after how many hours? (0 = never)", "24"); if (h === null) return; const n = Number(h.trim() || NaN); if (!(n >= 0)) return toast("Enter a number of hours, or 0 for no end"); const r = await api("/api/share", { body: { path: full, hours: n } }); const link = location.origin + r.url; try { await navigator.clipboard.writeText(link); toast("Link copied: " + link); } catch (e) { prompt("Copy this link:", link); } }
     });
     row.querySelectorAll("button[data-a]").forEach(b => b.onclick = e => { e.stopPropagation(); act(b.dataset.a); });
     row.querySelector(".morerow").onclick = e => {

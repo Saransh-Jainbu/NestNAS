@@ -21,8 +21,8 @@ func TestPBKDF2Vector(t *testing.T) {
 
 func TestVerify(t *testing.T) {
 	s := NewSalt()
-	h := Hash("hunter2hunter2", s)
-	if !Verify("hunter2hunter2", s, h) || Verify("nope", s, h) {
+	h := Hash("hunter2hunter2", s, Iterations)
+	if !Verify("hunter2hunter2", s, h, Iterations) || Verify("nope", s, h, Iterations) || Verify("hunter2hunter2", s, h, LegacyIterations) {
 		t.Fatal("verify broken")
 	}
 }

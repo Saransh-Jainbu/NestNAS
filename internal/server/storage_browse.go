@@ -15,18 +15,23 @@ import (
 // of typing a path. Because it is unauthenticated, it is only available (1) before setup has
 // been completed and (2) to requests from this computer itself.
 func (s *Server) setupOnlyLocal(w http.ResponseWriter, r *http.Request) bool {
+	if s.st.Configured() || !fromThisComputer(r) {
+		jerr(w, 403, "The folder picker only works on this computer during first-time setup. Type the path instead.")
+		return false
+	}
+	return true
+}
+
+// fromThisComputer reports whether the request comes from the computer NestNAS runs on, and was
+// addressed to it by a local name (which blocks DNS rebinding from other sites).
+func fromThisComputer(r *http.Request) bool {
 	host, _, err := net.SplitHostPort(r.RemoteAddr)
 	ip := net.ParseIP(host)
 	h := r.Host
 	if i := strings.LastIndex(h, ":"); i > 0 && !strings.HasSuffix(h, "]") {
 		h = h[:i]
 	}
-	localHost := h == "localhost" || h == "127.0.0.1" || h == "[::1]" // blocks DNS-rebinding from other sites
-	if s.st.Configured() || err != nil || ip == nil || !ip.IsLoopback() || !localHost {
-		jerr(w, 403, "The folder picker only works on this computer during first-time setup. Type the path instead.")
-		return false
-	}
-	return true
+	return err == nil && ip != nil && ip.IsLoopback() && (h == "localhost" || h == "127.0.0.1" || h == "[::1]")
 }
 
 type dirItem struct {

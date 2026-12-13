@@ -70,11 +70,10 @@ public class MainActivity extends Activity {
                 ca = null;
             }
         }
-        if (!handleLink(getIntent())) {
-            if (base == null) showSetup();
-            else showWeb();
-        }
+        if (base == null) showSetup();
+        else showWeb();
         if (web != null && state != null) web.restoreState(state);
+        if (state == null) handleLink(getIntent());
     }
 
     @Override
@@ -89,16 +88,17 @@ public class MainActivity extends Activity {
         if (web != null) web.saveState(out);
     }
 
+    /** A nestnas:// link from outside the app. Anything can send one, so the user is asked first. */
+    private void handleLink(Intent i) {
+        if (i == null || !Intent.ACTION_VIEW.equals(i.getAction()) || i.getData() == null) return;
+        openCode(i.getData(), true);
+    }
+
     /** nestnas://connect?u=<address>&fp=<CA SHA-256>, from the QR code. */
-    private boolean handleLink(Intent i) {
-        if (i == null || !Intent.ACTION_VIEW.equals(i.getAction()) || i.getData() == null) return false;
-        Uri u = i.getData();
-        if (!"nestnas".equals(u.getScheme())) return false;
+    private void openCode(Uri u, boolean ask) {
+        if (!"nestnas".equals(u.getScheme()) || !u.isHierarchical()) return;
         String addr = u.getQueryParameter("u");
-        if (addr == null) return false;
-        if (base == null) showSetup();
-        connect(addr, u.getQueryParameter("fp"));
-        return true;
+        if (addr != null) connect(addr, u.getQueryParameter("fp"), ask);
     }
 
     private static String origin(String addr) {
@@ -111,7 +111,7 @@ public class MainActivity extends Activity {
     }
 
     /** Fetch the NAS's certificate authority, check it, and save the NAS. */
-    private void connect(String addr, String fp) {
+    private void connect(String addr, String fp, boolean ask) {
         String o = origin(addr);
         if (o == null) {
             toast("That doesn't look like a NestNAS address.");
@@ -124,13 +124,19 @@ public class MainActivity extends Activity {
                 String got = Trust.sha256Hex(der);
                 runOnUiThread(() -> {
                     if (fp != null && !fp.isEmpty()) {
-                        if (Trust.normFP(fp).equals(got)) save(o, der);
-                        else alert("This isn't the right NAS", "The code you scanned belongs to a different NestNAS than the one at " + o + ". Scan the code again on your computer.");
+                        if (!Trust.normFP(fp).equals(got)) alert("This isn't the right NAS", "The code you scanned belongs to a different NestNAS than the one at " + o + ". Scan the code again on your computer.");
+                        else if (!ask) save(o, der);
+                        else new AlertDialog.Builder(this)
+                                .setTitle("Connect to this NAS?")
+                                .setMessage((base == null ? "" : "This replaces the NAS you use now (" + base + ").\n\n") + "A link asks NestNAS to connect to " + o + ". Only continue if you just scanned the code on your own computer.")
+                                .setPositiveButton("Connect", (d, w) -> save(o, der))
+                                .setNegativeButton("Cancel", null)
+                                .show();
                         return;
                     }
                     new AlertDialog.Builder(this)
                             .setTitle("Is this your NAS?")
-                            .setMessage("Check that this fingerprint matches the one in Connect & security on your computer:\n\n" + Trust.prettyFP(got))
+                            .setMessage((base == null ? "" : "This replaces the NAS you use now (" + base + ").\n\n") + "Check that this fingerprint of " + o + " matches the one in Connect & security on your computer:\n\n" + Trust.prettyFP(got))
                             .setPositiveButton("It matches", (d, w) -> save(o, der))
                             .setNegativeButton("Cancel", null)
                             .show();
@@ -219,7 +225,7 @@ public class MainActivity extends Activity {
         col.addView(addr, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
         Button go = new Button(this);
         go.setText("Connect");
-        go.setOnClickListener(v -> connect(addr.getText().toString(), null));
+        go.setOnClickListener(v -> connect(addr.getText().toString(), null, false));
         col.addView(go, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
 
         ScrollView sv = new ScrollView(this);
@@ -236,10 +242,9 @@ public class MainActivity extends Activity {
                     String raw = b.getRawValue();
                     if (raw == null) return;
                     if (raw.startsWith("nestnas://")) {
-                        Intent i = new Intent(Intent.ACTION_VIEW, Uri.parse(raw));
-                        handleLink(i);
+                        openCode(Uri.parse(raw), false); // scanned inside the app, on purpose
                     } else if (raw.startsWith("https://") || raw.startsWith("http://")) {
-                        connect(raw, null);
+                        connect(raw, null, false);
                     } else {
                         toast("That isn't a NestNAS code.");
                     }

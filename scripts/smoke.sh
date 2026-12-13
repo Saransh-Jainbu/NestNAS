@@ -77,6 +77,26 @@ chk "bob cannot see admin files" "$(curl -s -b $BJ "$B/api/list?path=/docs" | gr
 chk "bob not admin" "$(code -b $BJ $B/api/users)" 403
 chk "bad login" "$(code -X POST -d '{"username":"bob","password":"nope"}' $B/api/login)" 401
 mkdir -p "$T/store/users/admin/site"; echo '<h1>hi</h1>' > "$T/store/users/admin/site/index.html"
+
+# --- a new password signs other sessions out ---
+$C -X POST -d '{"name":"eve","password":"evepass123","quota_gb":1}' $B/api/users/add >/dev/null
+E1="$T/eve1"; E2="$T/eve2"
+for f in "$E1" "$E2"; do curl -s -o /dev/null -c "$f" -X POST -d '{"username":"eve","password":"evepass123"}' $B/api/login; done
+chk "password: change" "$(code -b $E1 -X POST -d '{"old":"evepass123","new":"evepass456"}' $B/api/password)" 200
+chk "password: the session that changed it stays" "$(code -b $E1 $B/api/me)" 200
+chk "password: other sessions are signed out" "$(code -b $E2 $B/api/me)" 401
+# --- links end with their file; drive downloads never open as pages ---
+echo first > "$T/l.txt"; $C -X PUT --data-binary @$T/l.txt "$B/api/upload?path=/&name=linked.txt" >/dev/null
+LK=$($C -X POST -d '{"path":"/linked.txt","hours":1}' $B/api/share | sed 's/.*"url":"\([^"]*\)".*/\1/')
+chk "share: negative hours refused" "$(code -b $J -X POST -d '{"path":"/linked.txt","hours":-1}' $B/api/share)" 400
+$C -X POST -d '{"path":"/linked.txt"}' $B/api/delete >/dev/null
+$C -X PUT --data-binary @$T/l.txt "$B/api/upload?path=/&name=linked.txt" >/dev/null
+chk "share: an old link does not serve a new file" "$(code $B$LK)" 404
+echo '<script>1</script>' > "$T/p.html"; $C -X PUT --data-binary @$T/p.html "$B/api/upload?path=/&name=page.html" >/dev/null
+chk "dav: files download instead of opening as a page" "$(curl -s -D - -o /dev/null -u admin:password123 $B/dav/page.html | grep -ciE '^content-disposition: attachment|^content-security-policy: sandbox')" 2
+$C -X POST -d '{"path":"/page.html"}' $B/api/delete >/dev/null; $C -X POST -d '{"path":"/linked.txt"}' $B/api/delete >/dev/null
+$C -X POST -d '{}' $B/api/trash/empty >/dev/null
+$C -X POST -d '{"name":"eve","delete_data":true}' $B/api/users/delete >/dev/null
 chk "system info" "$(code -b $J $B/api/system)" 200
 chk "last admin protected" "$(code -b $J -X POST -d '{"name":"admin"}' $B/api/users/delete)" 400
 # --- trash & zip ---

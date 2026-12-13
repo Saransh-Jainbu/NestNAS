@@ -27,6 +27,12 @@ irm https://raw.githubusercontent.com/Saransh-Jainbu/nestnas/main/install.ps1 | 
 
 The installers pick the right file for your computer, check its SHA-256 checksum, and set NestNAS to start automatically.
 
+Then finish setup on that same computer at `http://localhost:8080`. For safety, setup is not accepted from other devices. For a computer without a screen, such as a Raspberry Pi, forward the port over SSH and open the same address on your own computer:
+
+```bash
+ssh -L 8080:localhost:8080 you@the-nas-computer
+```
+
 ### Download
 
 Get the file for your device from the [latest release](https://github.com/Saransh-Jainbu/nestnas/releases/latest), then run `nestnas service install`.
@@ -122,6 +128,10 @@ Address: `https://<laptop-ip>:8443/dav/`, with your NestNAS username and passwor
 - **iPhone:** the Files app can't open WebDAV (only SMB). Use the web app, or a WebDAV app such as Documents by Readdle.
 
 Deleting over WebDAV moves to the trash. Tested with the GNOME client; Finder and Windows follow their standard WebDAV support but haven't been tried on real machines.
+
+## Share links
+
+A link lets anyone who has it download one file, until it expires or you remove it on the Sharing tab. It stays with the file when you rename or move it in NestNAS, and ends when you delete the file.
 
 ## External drives
 
@@ -238,7 +248,7 @@ schtasks /Run /TN NestNAS
 
 ## Security design
 
-- **Passwords:** PBKDF2-HMAC-SHA256 (200k iterations), per-user salt, constant-time compare, rate-limited logins.
+- **Passwords:** PBKDF2-HMAC-SHA256 (600k iterations; hashes from older versions are upgraded at the next sign-in), per-user salt, constant-time compare, rate-limited logins.
 - **Sessions:** random 256-bit tokens in `HttpOnly; SameSite=Strict` cookies, and an origin check on every change.
 - **Files:** every path is resolved inside the user's own folder, including through symlinks.
 - **In transit:** TLS 1.3 only, with a private certificate authority name-constrained to private addresses, so even a leaked key can't impersonate a public website.

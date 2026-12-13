@@ -96,11 +96,11 @@ New server code goes in the file whose prefix matches its area; start a new pref
 ## Security invariants (do not weaken)
 
 1. **Every user-supplied path goes through `fsx.Resolve(root, rel)`**, and each user is rooted at `<storage>/users/<name>`. It defends against `..` and symlinks. Never `filepath.Join` user input directly. Single names (upload filename, rename target) must pass `fsx.ValidName`.
-2. **Passwords** only via `auth.Hash`/`auth.Verify`; compare in constant time. Login is rate-limited per IP; unknown users burn equal hash time.
+2. **Passwords** only via `auth.Hash`/`auth.Verify`; compare in constant time. Every password or passphrase check goes through `s.beginAttempt` (rate limit per IP, checks still running included); unknown users burn equal hash time. A session ends when its user's password changes. Setup is accepted only from this computer (`fromThisComputer`).
 3. **CSRF:** all non-GET requests have their `Origin` checked against `Host` in `Server.Handler`, and cookies are `HttpOnly; SameSite=Strict` (+ `Secure` over TLS). New mutating endpoints must be POST/PUT (never GET) and go through the same mux.
 4. **Authorization:** wrap handlers in `s.authed` or `s.adminOnly`. Users may only touch their own folder and their own shares. The last admin cannot be deleted.
-5. Downloads and share links use `Content-Disposition: attachment`. There is no public website hosting (it was removed: it served user files without a login).
-6. **Quota** is enforced at upload using a fresh disk scan plus a `LimitReader`; the free-disk check keeps a reserve.
+5. Downloads, WebDAV and share links use `Content-Disposition: attachment`. A share link ends when its file is deleted (`s.revokeShares`) and follows renames and moves. There is no public website hosting (it was removed: it served user files without a login).
+6. **Quota** is checked before a write (fresh disk scan plus a `LimitReader`) and again as it lands: uploads go in place through `s.commitUpload`, and copies claim their size with `s.reserve`, so writes running side by side can't pass it. `diskGuard` keeps the free-disk reserve whatever length was declared.
 7. **Never bind plain HTTP to a non-loopback address** (see Encryption below). Don't suggest port-forwarding NestNAS to the internet.
 
 ## Encryption and TLS (`internal/vault`, `internal/tlsutil`, `internal/server/encryption*.go`)

@@ -276,15 +276,14 @@ func (s *Server) vaultConvert(w http.ResponseWriter, r *http.Request, u config.U
 			jerr(w, 400, "Encryption is already off")
 			return
 		}
-		ip := clientIP(r)
-		if s.tooManyFails(ip) {
-			jerr(w, 429, "Too many attempts. Try again in a few minutes.")
+		done, allowed := s.beginAttempt(clientIP(r))
+		if !allowed {
+			jerr(w, 429, tooManyMsg)
 			return
 		}
-		if err := s.vault.Unlock(storage, d.Passphrase); err != nil {
-			s.mu.Lock()
-			s.fails[ip] = append(s.fails[ip], time.Now())
-			s.mu.Unlock()
+		err := s.vault.Unlock(storage, d.Passphrase)
+		done(err != nil)
+		if err != nil {
 			time.Sleep(time.Second)
 			jerr(w, 401, "Wrong passphrase or recovery key")
 			return

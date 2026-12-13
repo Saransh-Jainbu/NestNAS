@@ -21,6 +21,7 @@ const (
 
 type session struct {
 	user    string
+	salt    string // of the password it was opened with: a new password ends the session
 	expires time.Time
 }
 
@@ -41,6 +42,10 @@ type Server struct {
 	mu           sync.Mutex
 	sessions     map[string]session
 	fails        map[string][]time.Time // ip -> recent failed logins
+	checking     map[string]int         // ip -> password checks running now
+	checked      *sync.Cond             // one of them finished
+	quotas       sync.Map               // user -> *userQuota
+	temps        sync.Map               // names of uploads still being written
 	usage        map[string]usageEntry
 	davKey       []byte
 	davCache     map[string]davEntry
@@ -77,9 +82,11 @@ type Server struct {
 
 func New(st *config.Store, version string, port int) *Server {
 	s := &Server{st: st, Version: version, Port: port,
-		sessions: map[string]session{}, fails: map[string][]time.Time{}, usage: map[string]usageEntry{},
+		sessions: map[string]session{}, fails: map[string][]time.Time{},
+		checking: map[string]int{}, usage: map[string]usageEntry{},
 		davKey: newDavKey(), davCache: map[string]davEntry{}, vault: vault.New(),
 		thumbs: newThumbCache(48 << 20), thumbSem: make(chan struct{}, 3)}
+	s.checked = sync.NewCond(&s.mu)
 	m := http.NewServeMux()
 	s.Mux = m
 	go s.snapshotLoop()
