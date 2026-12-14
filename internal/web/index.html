@@ -369,6 +369,208 @@ main>*{animation:none}
 <div id="app"></div>
 <script>
 "use strict";
+const I18N = {
+  en: {
+    files: "Files", search: "Search", people: "People",
+    backup: "Backup", shares: "Share links", trash: "Trash",
+    snapshots: "Snapshots", health: "Health",
+    connect: "Connect & security", network: "Network",
+    users: "Users", account: "Settings", more: "More",
+    language: "Language", automatic: "Automatic (browser)",
+    english: "English", hindi: "Hindi",
+    changePassword: "Change password",
+    currentPassword: "Current password",
+    newPassword: "New password (8+ characters)",
+    settingsDescription: "Your password, where NestNAS keeps everyone's files, and updates.",
+    settingsDescriptionUser: "Your password, and about NestNAS.",
+    loading: "Loading…",
+    passwordChanged: "Password changed",
+    logout: "Log out",
+    cancel: "Cancel",
+    movingStorage: "Your storage is being moved to a new location. Files are paused until it finishes; this page carries on by itself.",
+    disconnectedStorage: "Your storage drive isn't connected. Plug it back in and this page continues by itself. Nothing is being saved to this computer's own disk in the meantime.",
+    backupIntro: "Copy photos, videos and files from this device to your NAS over your local network. Files already on the NAS are skipped, and nothing is overwritten or deleted.",
+    deviceName: "Name of this device",
+    choosePhotos: "Choose photos & videos",
+    chooseFolder: "Choose a folder…",
+    filesSelected: "files selected",
+    selectionTooLarge: "The selection is larger than your remaining space. Ask an admin to increase your allowance, or select fewer files.",
+    startBackup: "Start backup",
+    checkingBackup: "Checking what's already on your NAS…",
+    stoppingBackup: "Stopping after the current files…",
+    everythingBackedUp: "Everything is already backed up.",
+    alreadyOnNas: "files were already on your NAS and are skipped.",
+    stopped: "Stopped",
+    someProblems: "Some problems",
+    finished: "Finished",
+    newFilesBackedUp: "new files backed up",
+    alreadyThere: "already there",
+    failed: "failed",
+    notDoneYet: "not done yet",
+    showFailedFiles: "Show failed files",
+    retryBackup: "Run it again to upload the remaining files.",
+    checkFilesTab: "You can now check the files in the Files tab.",
+    backUpMore: "Back up more",
+    storageDestination: "Storage location",
+    photoStoragePath: "Photos and videos",
+    folderStoragePath: "Folders",
+    sharingIntro: "Anyone with a link can download that file without logging in, from your network or through Tailscale. Create links from the Files tab.",
+    file: "File",
+    expires: "Expires",
+    never: "never",
+    copyLink: "Copy link",
+    revoke: "Revoke",
+    copied: "Copied",
+    noActiveLinks: "No active links",
+    shareFromFiles: "Share a file from the Files tab and it appears here.",
+    snapshotIntro: "A snapshot remembers how all of your files looked at one moment, so you can bring back anything that was changed or deleted since.",
+    takeSnapshot: "Take a snapshot",
+    snapshotDescription: "Only new and changed files use extra space, and snapshots count toward your storage.",
+    snapshotName: "Name (optional), for example Before cleanup",
+    dailySnapshots: "Daily snapshots",
+    dailyOn: "On: every person gets an automatic snapshot each day, and the newest",
+    dailyOff: "Off: snapshots are only taken when you ask.",
+    yourSnapshots: "Your snapshots",
+    daily: "Daily",
+    browse: "Browse",
+    delete: "Delete",
+    noSnapshots: "No snapshots yet",
+    createSnapshotHint: "Take one above, or turn on daily snapshots.",
+    snapshotTaken: "Snapshot taken",
+    deleteSnapshotConfirm: "Delete this snapshot? Your current files are not affected.",
+    restoring: "Restoring",
+    restoreFolder: "Restore this folder",
+    restoreEverything: "Restore everything",
+    close: "Close",
+    alreadyIdentical: "already identical",
+    couldNotRestore: "could not restore",
+    folderEmpty: "This folder was empty.",
+    up: ".. (up)",
+    restore: "Restore",
+    storageLocation: "Storage location",
+    moving: "Moving",
+    filesUsed: "files",
+    copyingTo: "Copying to",
+    filesPaused: "Files are paused until the move finishes.",
+    moveFailed: "The previous move did not finish:",
+    nothingChanged: "Nothing was changed.",
+    movedFrom: "Moved from",
+    oldCopyKept: "The old copy is still present. Remove it yourself after checking everything.",
+    movingDescription: "All users files, versions, snapshots and search data are copied and checked in the new folder during the move. Files cannot be opened until it finishes.",
+    changeLocation: "Change location…",    uploadFailed: "Upload failed",
+    networkError: "network error",
+    uploading: "Uploading",    storageUnavailableTitle: "Your storage drive isn't connected",
+    storageUnavailableDescription: "Plug it back in and this page continues by itself. Settings, Connect & security, Network and Health still work meanwhile."
+  },
+  hi: {
+    files: "फ़ाइलें", search: "खोजें", people: "लोग",
+    backup: "बैकअप", shares: "साझा लिंक", trash: "कचरा",
+    snapshots: "स्नैपशॉट", health: "स्वास्थ्य",
+    connect: "कनेक्शन और सुरक्षा", network: "नेटवर्क",
+    users: "उपयोगकर्ता", account: "सेटिंग्स", more: "और",
+    language: "भाषा", automatic: "स्वचालित (ब्राउज़र)",
+    english: "अंग्रेज़ी", hindi: "हिंदी",
+    changePassword: "पासवर्ड बदलें",
+    currentPassword: "वर्तमान पासवर्ड",
+    newPassword: "नया पासवर्ड (कम से कम 8 अक्षर)",
+    settingsDescription: "आपका पासवर्ड, NestNAS में सभी की फ़ाइलों का संग्रहण और अपडेट।",
+    settingsDescriptionUser: "आपका पासवर्ड और NestNAS के बारे में जानकारी।",
+    loading: "लोड हो रहा है…",
+    passwordChanged: "पासवर्ड बदल दिया गया",
+    logout: "लॉग आउट",
+    cancel: "रद्द करें",
+    movingStorage: "आपका स्टोरेज नए स्थान पर स्थानांतरित हो रहा है। प्रक्रिया पूरी होने तक फ़ाइलें रुकी रहेंगी।",
+    disconnectedStorage: "आपकी स्टोरेज ड्राइव कनेक्ट नहीं है। इसे फिर से कनेक्ट करें। इस बीच इस कंप्यूटर की डिस्क पर कुछ भी सेव नहीं होगा।",
+    backupIntro: "इस डिवाइस से फ़ोटो, वीडियो और फ़ाइलें अपने स्थानीय नेटवर्क के ज़रिए NAS पर बैकअप करें। NAS पर पहले से मौजूद फ़ाइलें छोड़ दी जाती हैं। कुछ भी ओवरराइट या डिलीट नहीं होता।",
+    deviceName: "इस डिवाइस का नाम",
+    choosePhotos: "फ़ोटो और वीडियो चुनें",
+    chooseFolder: "फ़ोल्डर चुनें…",
+    filesSelected: "फ़ाइलें चुनी गईं",
+    selectionTooLarge: "चुना गया डेटा उपलब्ध स्टोरेज से बड़ा है। एडमिन से सीमा बढ़ाने को कहें या कम फ़ाइलें चुनें।",
+    startBackup: "बैकअप शुरू करें",
+    checkingBackup: "NAS पर पहले से मौजूद फ़ाइलें जाँची जा रही हैं…",
+    stoppingBackup: "मौजूदा फ़ाइल पूरी होने के बाद रुक रहा है…",
+    everythingBackedUp: "सभी फ़ाइलों का बैकअप पहले से मौजूद है।",
+    alreadyOnNas: "फ़ाइलें पहले से NAS पर थीं और छोड़ दी गईं।",
+    stopped: "रोक दिया गया",
+    someProblems: "कुछ समस्याएँ आईं",
+    finished: "पूरा हुआ",
+    newFilesBackedUp: "नई फ़ाइलों का बैकअप हुआ",
+    alreadyThere: "पहले से मौजूद",
+    failed: "विफल",
+    notDoneYet: "अभी बाकी",
+    showFailedFiles: "विफल फ़ाइलें दिखाएँ",
+    retryBackup: "बाकी फ़ाइलें अपलोड करने के लिए फिर से चलाएँ।",
+    checkFilesTab: "अब आप Files टैब में फ़ाइलें देख सकते हैं।",
+    backUpMore: "और बैकअप करें",
+    storageDestination: "स्टोरेज स्थान",
+    photoStoragePath: "फ़ोटो और वीडियो",
+    folderStoragePath: "फ़ोल्डर",
+    sharingIntro: "लिंक वाला कोई भी व्यक्ति बिना लॉग इन किए आपके नेटवर्क या Tailscale से फ़ाइल डाउनलोड कर सकता है। Files टैब से लिंक बनाएँ।",
+    file: "फ़ाइल",
+    expires: "समाप्ति",
+    never: "कभी नहीं",
+    copyLink: "लिंक कॉपी करें",
+    revoke: "रद्द करें",
+    copied: "कॉपी किया गया",
+    noActiveLinks: "कोई सक्रिय लिंक नहीं",
+    shareFromFiles: "Files टैब से फ़ाइल साझा करें। उसका लिंक यहाँ दिखाई देगा।",
+    snapshotIntro: "स्नैपशॉट एक समय पर आपकी सभी फ़ाइलों की स्थिति सुरक्षित रखता है। इससे बदली या हटाई गई फ़ाइलें वापस लाई जा सकती हैं।",
+    takeSnapshot: "स्नैपशॉट लें",
+    snapshotDescription: "केवल नई और बदली हुई फ़ाइलें अतिरिक्त जगह लेती हैं। स्नैपशॉट भी आपके स्टोरेज में गिने जाते हैं।",
+    snapshotName: "नाम (वैकल्पिक), जैसे सफ़ाई से पहले",
+    dailySnapshots: "दैनिक स्नैपशॉट",
+    dailyOn: "चालू: हर व्यक्ति का प्रतिदिन स्वचालित स्नैपशॉट लिया जाता है। नवीनतम रखे जाते हैं:",
+    dailyOff: "बंद: स्नैपशॉट केवल आपके अनुरोध पर लिए जाते हैं।",
+    yourSnapshots: "आपके स्नैपशॉट",
+    daily: "दैनिक",
+    browse: "देखें",
+    delete: "हटाएँ",
+    noSnapshots: "अभी कोई स्नैपशॉट नहीं है",
+    createSnapshotHint: "ऊपर स्नैपशॉट लें या दैनिक स्नैपशॉट चालू करें।",
+    snapshotTaken: "स्नैपशॉट ले लिया गया",
+    deleteSnapshotConfirm: "यह स्नैपशॉट हटाएँ? आपकी मौजूदा फ़ाइलें प्रभावित नहीं होंगी।",
+    restoring: "पुनर्स्थापित हो रहा है",
+    restoreFolder: "यह फ़ोल्डर पुनर्स्थापित करें",
+    restoreEverything: "सब कुछ पुनर्स्थापित करें",
+    close: "बंद करें",
+    alreadyIdentical: "पहले से समान",
+    couldNotRestore: "पुनर्स्थापित नहीं हो सकीं",
+    folderEmpty: "यह फ़ोल्डर खाली था।",
+    up: ".. (ऊपर)",
+    restore: "पुनर्स्थापित करें",
+    storageLocation: "स्टोरेज स्थान",
+    moving: "स्थानांतरण जारी है",
+    filesUsed: "फ़ाइलें",
+    copyingTo: "यहाँ कॉपी हो रहा है:",
+    filesPaused: "प्रक्रिया पूरी होने तक फ़ाइलें रुकी रहेंगी।",
+    moveFailed: "पिछला स्थानांतरण पूरा नहीं हुआ:",
+    nothingChanged: "कुछ भी नहीं बदला गया।",
+    movedFrom: "यहाँ से स्थानांतरित:",
+    oldCopyKept: "पुरानी कॉपी अभी भी मौजूद है। सब कुछ जाँचने के बाद इसे स्वयं हटाएँ।",
+    movingDescription: "स्थानांतरण के दौरान सभी उपयोगकर्ताओं की फ़ाइलें, संस्करण, स्नैपशॉट और खोज डेटा नए फ़ोल्डर में कॉपी और जाँचे जाते हैं। प्रक्रिया पूरी होने तक फ़ाइलें नहीं खुलेंगी।",
+    changeLocation: "स्थान बदलें…",    uploadFailed: "अपलोड विफल हुआ",
+    networkError: "नेटवर्क त्रुटि",
+    uploading: "अपलोड हो रहा है",    storageUnavailableTitle: "आपकी स्टोरेज ड्राइव कनेक्ट नहीं है",
+    storageUnavailableDescription: "ड्राइव फिर से कनेक्ट करें। सेटिंग्स, कनेक्शन और सुरक्षा, नेटवर्क और स्वास्थ्य अभी भी काम करते हैं।"
+  }
+};
+
+const getSavedLanguage = () => {
+  try { return localStorage.getItem("nn_language") || "auto"; }
+  catch (e) { return "auto"; }
+};
+
+let languagePreference = getSavedLanguage();
+
+const getLanguage = () => {
+  if (languagePreference !== "auto")
+    return I18N[languagePreference] ? languagePreference : "en";
+  const browserLanguage = (navigator.languages?.[0] || navigator.language || "en").toLowerCase();
+  return browserLanguage.startsWith("hi") ? "hi" : "en";
+};
+
+const t = key => (I18N[getLanguage()]?.[key] ?? I18N.en[key] ?? key);
 const $app = document.getElementById("app");
 const esc = s => String(s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const fmt = n => { if (n < 1024) return n + " B"; const u = ["KB","MB","GB","TB"]; let i = -1; do { n /= 1024; i++; } while (n >= 1024 && i < 3); return n.toFixed(n < 10 ? 1 : 0) + " " + u[i]; };
@@ -627,17 +829,17 @@ function viewShell() {
   if (location.hash !== "#" + state.tab) history.replaceState(null, "", "#" + state.tab);
   const tabs = TABS.filter(t => !t[2] || state.me.admin);
   $app.innerHTML = `<header class="top"><div class="brand">${NEST}<span>NestNAS</span></div>
-    <nav aria-label="Sections">${tabs.map(t => `<button class="nv ${PRIMARY.includes(t[0]) ? "pri" : "sec"} ${state.tab === t[0] ? "on" : ""}" data-t="${t[0]}" title="${t[1]}"><span class="ti">${ico(t[3])}</span><span class="tl">${t[1]}</span></button>`).join("")}<button class="nv morebtn ${PRIMARY.includes(state.tab) ? "" : "on"}" id="more"><span class="ti">${ico("more")}</span><span class="tl">More</span></button></nav>
-    <div class="who"><span class="avatar">${esc(state.me.name.slice(0, 1))}</span><span class="nm">${esc(state.me.name)}</span><button class="ib" id="out" title="Log out" aria-label="Log out">${ico("logout")}</button></div></header>
-    ${state.moving ? `<div class="card" style="border-color:var(--accent);max-width:1040px;margin:16px auto 0;padding:16px 20px">${ico("drive")} Your storage is being moved to a new location. Files are paused until it finishes; this page carries on by itself.</div>` : ""}
-    ${state.storageOk || state.moving ? "" : `<div class="card" style="border-color:var(--bad);color:var(--bad);max-width:1040px;margin:16px auto 0;padding:16px 20px">${ico("drive")} Your storage drive isn't connected. Plug it back in and this page continues by itself. Nothing is being saved to this computer's own disk in the meantime.</div>`}
+    <nav aria-label="Sections">${tabs.map(tab => `<button class="nv ${PRIMARY.includes(tab[0]) ? "pri" : "sec"} ${state.tab === tab[0] ? "on" : ""}" data-t="${tab[0]}" title="${esc(t(tab[0]))}"><span class="ti">${ico(tab[3])}</span><span class="tl">${esc(t(tab[0]))}</span></button>`).join("")}<button class="nv morebtn ${PRIMARY.includes(state.tab) ? "" : "on"}" id="more"><span class="ti">${ico("more")}</span><span class="tl">${esc(t("more"))}</span></button></nav>
+    <div class="who"><span class="avatar">${esc(state.me.name.slice(0, 1))}</span><span class="nm">${esc(state.me.name)}</span><button class="ib" id="out" title="${esc(t("logout"))}" aria-label="${esc(t("logout"))}">${ico("logout")}</button></div></header>
+    ${state.moving ? `<div class="card" style="border-color:var(--accent);max-width:1040px;margin:16px auto 0;padding:16px 20px">${ico("drive")} ${esc(t("movingStorage"))}</div>` : ""}
+    ${state.storageOk || state.moving ? "" : `<div class="card" style="border-color:var(--bad);color:var(--bad);max-width:1040px;margin:16px auto 0;padding:16px 20px">${ico("drive")} ${esc(t("disconnectedStorage"))}</div>`}
     <main id="main"></main>`;
   document.querySelectorAll(".nv[data-t]").forEach(b => b.onclick = () => { state.tab = b.dataset.t; state.person = null; viewShell(); });
-  $("more").onclick = () => sheet("More", tabs.filter(t => !PRIMARY.includes(t[0])).map(t => ({ icon: t[3], label: t[1], run: () => { state.tab = t[0]; state.person = null; viewShell(); } })));
+  $("more").onclick = () => sheet(t("more"), tabs.filter(tab => !PRIMARY.includes(tab[0])).map(tab => ({ icon: tab[3], label: t(tab[0]), run: () => { state.tab = tab[0]; state.person = null; viewShell(); } })));
   $("out").onclick = async () => { await api("/api/logout", { body: {} }); state.me = null; boot(); };
   if (state.moving) { setTimeout(async () => { try { const st = await fetch("/api/status").then(r => r.json()); if (!st.moving) { state.moving = false; state.storageOk = st.storage_ok !== false; } } catch (e) {} if (state.me) viewShell(); }, 2000); }
   if ((state.moving || !state.storageOk) && state.tab !== "account" && ["files", "search", "people", "backup", "shares", "trash", "snapshots", "users"].includes(state.tab)) {
-    $("main").innerHTML = `<div class="card" style="max-width:560px;margin:24px auto"><div class="empty" style="padding:30px 0">${NEST}<b>Your storage drive isn't connected</b><span>Plug it back in and this page continues by itself. Settings, Connect &amp; security, Network and Health still work meanwhile.</span></div></div>`;
+    $("main").innerHTML = `<div class="card" style="max-width:560px;margin:24px auto"><div class="empty" style="padding:30px 0">${NEST}<b>${esc(t("storageUnavailableTitle"))}</b><span>${esc(t("storageUnavailableDescription"))}</span></div></div>`;
     return;
   }
   if (state.locked && ["backup", "trash"].includes(state.tab)) return unlockPanel();
@@ -647,7 +849,7 @@ function viewShell() {
 /* A phone-style bottom sheet of big buttons (used for "More" and per-file actions). */
 function sheet(title, actions) {
   const ov = document.createElement("div"); ov.className = "sheet-ov";
-  ov.innerHTML = `<div class="sheet"><div class="sheet-t">${esc(title)}</div>${actions.map((a, i) => `<button class="sheet-b ${a.danger ? "danger" : "ghost"}" data-i="${i}">${ico(a.icon)} ${esc(a.label)}</button>`).join("")}<button class="sheet-b" id="sx">Cancel</button></div>`;
+  ov.innerHTML = `<div class="sheet"><div class="sheet-t">${esc(title)}</div>${actions.map((a, i) => `<button class="sheet-b ${a.danger ? "danger" : "ghost"}" data-i="${i}">${ico(a.icon)} ${esc(a.label)}</button>`).join("")}<button class="sheet-b" id="sx">${esc(t("cancel"))}</button></div>`;
   document.body.appendChild(ov);
   const close = () => ov.remove();
   ov.onclick = e => { if (e.target === ov) close(); };
@@ -862,7 +1064,7 @@ function moveDialog(paths) {
   load(state.path);
 }
 
-// Group files like Google Drive/Photos: folders first, then by how recently they changed.
+  // Group files like Google Drive/Photos: folders first, then by how recently they changed.
 function buildGroups(items, group) {
   if (!group) return [{ title: null, items }];
   const out = [], folders = items.filter(i => i.dir), files = items.filter(i => !i.dir).sort((a, b) => b.mtime - a.mtime);
@@ -924,15 +1126,15 @@ function uploadOne(file, folder, onprog) {
     const x = new XMLHttpRequest();
     x.open("PUT", "/api/upload?path=" + encodeURIComponent(folder) + "&name=" + encodeURIComponent(file.name));
     x.upload.onprogress = e => e.lengthComputable && onprog(e.loaded / e.total);
-    x.onload = () => { if (x.status === 200) resolve(); else { let m = "Upload failed"; try { m = JSON.parse(x.responseText).error; } catch (e) {} reject(new Error(file.name + ": " + m)); } };
-    x.onerror = () => reject(new Error(file.name + ": network error"));
+    x.onload = () => { if (x.status === 200) resolve(); else { let m = t("uploadFailed"); try { m = JSON.parse(x.responseText).error; } catch (e) {} reject(new Error(file.name + ": " + m)); } };
+    x.onerror = () => reject(new Error(file.name + ": " + t("networkError")));
     x.send(file);
   });
 }
 async function uploadAll(files) {
   const folder = state.path;
   for (const f of files) {
-    try { await uploadOne(f, folder, p => { const el = $("prog"); if (el) el.textContent = `Uploading ${f.name}… ${Math.round(p * 100)}%`; }); }
+    try { await uploadOne(f, folder, p => { const el = $("prog"); if (el) el.textContent = `${t("uploading")} ${f.name}… ${Math.round(p * 100)}%`; }); }
     catch (e) { toast(e.message); }
   }
   tabFiles();
@@ -974,17 +1176,17 @@ function putBackup(file, path, onprog) {
 async function tabBackup() {
   const m = $("main"); state.me = await api("/api/me");
   const touch = /iPhone|iPad|iPod|Android/i.test(navigator.userAgent);
-  m.innerHTML = head("02", "Backup", "Back up", "this device", "Copy photos, videos and files from this device to your NAS over your local network. Files already on the NAS are skipped, and nothing is overwritten or deleted.") + `
+  m.innerHTML = head("02", t("backup"), "Back up", "this device", t("backupIntro")) + `
   <div class="card">${cardHead("cloud", `Copy from this <em>device</em>`)}
-    <label>Name of this device</label><input id="bd" value="${esc(deviceName())}" maxlength="40">
-    <div class="toolbar" style="margin-top:16px"><button id="bp">${ico("image")} Choose photos &amp; videos</button>
-      ${touch ? "" : `<button class="ghost" id="bf">${ico("folder")} Choose a folder…</button>`}
+    <label>${esc(t("deviceName"))}</label><input id="bd" value="${esc(deviceName())}" maxlength="40">
+    <div class="toolbar" style="margin-top:16px"><button id="bp">${ico("image")} ${esc(t("choosePhotos"))}</button>
+      ${touch ? "" : `<button class="ghost" id="bf">${ico("folder")} ${esc(t("chooseFolder"))}</button>`}
       <input type="file" id="fp" multiple accept="image/*,video/*,.heic,.heif,.mov,.mp4" hidden>
       <input type="file" id="ff" webkitdirectory multiple hidden></div>
     <div id="bsel" class="small" style="margin-top:12px"></div>
     <div id="bui"></div>
   </div>
-  <div class="card">${cardHead("folder", `Storage <em>location</em>`)}<p class="mute small" style="margin-top:4px">Photos and videos: <code>Phone Backup / your device / year / month</code>, using each photo's own date. Folders: <code>Backup / your device / the folder</code>. Browse them in the <b>Files</b> tab.</p></div>`;
+  <div class="card">${cardHead("folder", `<em>${esc(t("storageDestination"))}</em>`)}<p class="mute small" style="margin-top:4px">Photos and videos: <code>Phone Backup / your device / year / month</code>, using each photo's own date. Folders: <code>Backup / your device / the folder</code>. Browse them in the <b>Files</b> tab.</p></div>`;
   let entries = [], fromFolder = false, running = false, cancel = false;
   const pick = folder => { fromFolder = folder; (folder ? $("ff") : $("fp")).click(); };
   $("bp").onclick = () => pick(false); if ($("bf")) $("bf").onclick = () => pick(true);
@@ -994,7 +1196,7 @@ async function tabBackup() {
     const dev = cleanName($("bd").value); try { localStorage.setItem("nn_device", dev); } catch (er) {}
     entries = files.map(f => ({ f, path: backupPath(dev, f, fromFolder) }));
     const total = entries.reduce((a, x) => a + x.f.size, 0);
-    $("bsel").innerHTML = entries.length ? `<b>${entries.length}</b> files selected (${gbText(total)}).` : "";
+    $("bsel").innerHTML = entries.length ? `<b>${entries.length}</b> ${esc(t("filesSelected"))} (${gbText(total)}).` : "";
     $("bui").innerHTML = entries.length ? `<button id="go" style="margin-top:12px">Start backup ${ico("chev")}</button>` : "";
     if (total > state.me.quota - state.me.used) $("bsel").innerHTML += `<div class="err">The selection is larger than your remaining space (${gbText(Math.max(0, state.me.quota - state.me.used))}). Ask an admin to increase your allowance, or select fewer files.</div>`;
     if ($("go")) $("go").onclick = guard(run);
@@ -1005,9 +1207,9 @@ async function tabBackup() {
     if (running) return; running = true; cancel = false;
     const total = entries.reduce((a, x) => a + x.f.size, 0);
     $("bui").innerHTML = `<div class="bar" style="margin-top:14px"><div id="pb" style="width:0%"></div></div>
-      <div class="small" id="pt" style="margin-top:8px">Checking what's already on your NAS…</div><div class="small mute" id="pc"></div>
+      <div class="small" id="pt" style="margin-top:8px">${esc(t("checkingBackup"))}</div><div class="small mute" id="pc"></div>
       <div class="err" id="pe"></div><button class="ghost" id="cn" style="margin-top:8px">Stop</button>`;
-    $("cn").onclick = () => { cancel = true; $("cn").disabled = true; $("pt").textContent = "Stopping after the current files…"; };
+    $("cn").onclick = () => { cancel = true; $("cn").disabled = true; $("pt").textContent = t("stoppingBackup"); };
     let lock = null; try { if (navigator.wakeLock) lock = await navigator.wakeLock.request("screen"); } catch (e) {}
     let done = 0, newCount = 0, newBytes = 0, skipped = 0, failed = [], sent = 0, stopMsg = "";
     try {
@@ -1023,10 +1225,10 @@ async function tabBackup() {
       const upd = (cur) => {
         const pct = todoBytes ? Math.min(100, (sent + cur) / todoBytes * 100) : 100;
         $("pb").style.width = pct + "%";
-        $("pt").textContent = todo.length ? `Uploading… ${done} of ${todo.length} files (${gbText(sent + cur)} of ${gbText(todoBytes)})` : "Everything is already backed up.";
+        $("pt").textContent = todo.length ? `Uploading… ${done} of ${todo.length} files (${gbText(sent + cur)} of ${gbText(todoBytes)})` : t("everythingBackedUp");
       };
       upd(0);
-      $("pc").textContent = `${skipped} files were already on your NAS and are skipped.`;
+      $("pc").textContent = `${skipped} ${esc(t("alreadyOnNas"))}`;
       // 2. upload what is missing, two at a time, retrying flaky Wi-Fi
       let next = 0; const live = {};
       async function worker() {
@@ -1052,12 +1254,12 @@ async function tabBackup() {
       await Promise.all([worker(), worker()]);
     } finally { if (lock) try { lock.release(); } catch (e) {} running = false; }
     const left = entries.length - skipped - newCount - failed.length;
-    $("bui").innerHTML = `<div style="margin-top:14px"><div class="ttl"><span class="pill ${stopMsg || cancel || failed.length ? "bad" : "ok"}">${stopMsg || cancel ? "Stopped" : failed.length ? "Some problems" : "Finished"}</span></div>
-      <div style="margin-top:10px" class="small">${newCount} new files backed up (${gbText(newBytes)}) · ${skipped} already there${failed.length ? ` · <span style="color:var(--bad)">${failed.length} failed</span>` : ""}${(stopMsg || cancel) && left > 0 ? ` · ${left} not done yet` : ""}</div>
+    $("bui").innerHTML = `<div style="margin-top:14px"><div class="ttl"><span class="pill ${stopMsg || cancel || failed.length ? "bad" : "ok"}">${stopMsg || cancel ? t("stopped") : failed.length ? t("someProblems") : t("finished")}</span></div>
+      <div style="margin-top:10px" class="small">${newCount} ${esc(t("newFilesBackedUp"))} (${gbText(newBytes)}) · ${skipped} ${esc(t("alreadyThere"))}${failed.length ? ` · <span style="color:var(--bad)">${failed.length} ${esc(t("failed"))}</span>` : ""}${(stopMsg || cancel) && left > 0 ? ` · ${left} ${esc(t("notDoneYet"))}` : ""}</div>
       ${stopMsg ? `<div class="err">${esc(stopMsg)}</div>` : ""}
-      ${failed.length ? `<details class="small"><summary>Show failed files</summary>${failed.slice(0, 50).map(esc).join("<br>")}</details>` : ""}
-      <div class="small mute" style="margin-top:6px">${failed.length || stopMsg || cancel ? "Run it again to upload the remaining files." : "You can now check the files in the Files tab."}</div>
-      <button class="ghost" id="again" style="margin-top:12px">Back up more</button></div>`;
+      ${failed.length ? `<details class="small"><summary>${esc(t("showFailedFiles"))}</summary>${failed.slice(0, 50).map(esc).join("<br>")}</details>` : ""}
+      <div class="small mute" style="margin-top:6px">${failed.length || stopMsg || cancel ? `${esc(t("retryBackup"))}` : `${esc(t("checkFilesTab"))}`}</div>
+      <button class="ghost" id="again" style="margin-top:12px">${esc(t("backUpMore"))}</button></div>`;
     $("again").onclick = () => tabBackup();
     state.me = await api("/api/me").catch(() => state.me);
   }
@@ -1066,10 +1268,10 @@ async function tabBackup() {
 /* ---------------- Share links ---------------- */
 async function tabShares() {
   const m = $("main"); const d = await api("/api/shares");
-  m.innerHTML = head("03", "Sharing", "Share", "links", "Anyone with a link can download that file without logging in, from your network or through Tailscale. Create links from the Files tab.") + `
-  <div class="card"><div class="tscroll"><table><thead><tr><th>File</th><th>Expires</th><th></th></tr></thead><tbody>${d.shares.map(s => `<tr><td><span class="ttl">${ico("link")}<span>${esc(s.path)}</span></span></td><td class="mute mono small">${s.expires ? new Date(s.expires * 1000).toLocaleString() : "never"}</td>
-  <td class="actions"><button class="ghost" data-c="${s.token}">${ico("copy")} Copy link</button><button class="danger" data-d="${s.token}">Revoke</button></td></tr>`).join("") || `<tr><td colspan="3"><div class="empty" style="padding:30px 0">${NEST}<b>No active links</b><span>Share a file from the Files tab and it appears here.</span></div></td></tr>`}</tbody></table></div></div>`;
-  m.querySelectorAll("[data-c]").forEach(b => b.onclick = async () => { const l = location.origin + "/s/" + b.dataset.c; try { await navigator.clipboard.writeText(l); toast("Copied"); } catch (e) { prompt("Copy:", l); } });
+  m.innerHTML = head("03", "Sharing", "Share", "links", t("sharingIntro")) + `
+  <div class="card"><div class="tscroll"><table><thead><tr><th>${esc(t("file"))}</th><th>${esc(t("expires"))}</th><th></th></tr></thead><tbody>${d.shares.map(s => `<tr><td><span class="ttl">${ico("link")}<span>${esc(s.path)}</span></span></td><td class="mute mono small">${s.expires ? new Date(s.expires * 1000).toLocaleString() : t("never")}</td>
+  <td class="actions"><button class="ghost" data-c="${s.token}">${ico("copy")} ${esc(t("copyLink"))}</button><button class="danger" data-d="${s.token}">${esc(t("revoke"))}</button></td></tr>`).join("") || `<tr><td colspan="3"><div class="empty" style="padding:30px 0">${NEST}<b>${esc(t("noActiveLinks"))}</b><span>${esc(t("shareFromFiles"))}</span></div></td></tr>`}</tbody></table></div></div>`;
+  m.querySelectorAll("[data-c]").forEach(b => b.onclick = async () => { const l = location.origin + "/s/" + b.dataset.c; try { await navigator.clipboard.writeText(l); toast(t("copied")); } catch (e) { prompt("Copy:", l); } });
   m.querySelectorAll("[data-d]").forEach(b => b.onclick = guard(async () => { await api("/api/share/delete", { body: { token: b.dataset.d } }); tabShares(); }));
 }
 
@@ -1083,7 +1285,7 @@ async function versionsDialog(path, name) {
   const load = async () => {
     const d = await api("/api/versions?path=" + q64(path));
     $("h-vh").textContent = d.items.length ? `${name}: the last ${d.keep} earlier copies are kept for up to ${d.days} days. Restoring one keeps the current file as a version too.` : `${name} has no earlier versions. When the file is replaced, the old copy is kept here.`;
-    $("h-vl").innerHTML = d.items.map(v => `<div class="trow"><div><b>${fmtWhen(v.saved)}</b><span>${fmt(v.size)}</span></div><div class="toolbar" style="margin:0"><a class="ghost" style="padding:9px 14px;border:1px solid var(--line);border-radius:999px" href="/api/versions/download?path=${q64(path)}&id=${esc(v.id)}">${ico("download")}</a><button class="ghost" data-r="${esc(v.id)}">${ico("restore")} Restore</button><button class="danger" data-d="${esc(v.id)}">Delete</button></div></div>`).join("");
+    $("h-vl").innerHTML = d.items.map(v => `<div class="trow"><div><b>${fmtWhen(v.saved)}</b><span>${fmt(v.size)}</span></div><div class="toolbar" style="margin:0"><a class="ghost" style="padding:9px 14px;border:1px solid var(--line);border-radius:999px" href="/api/versions/download?path=${q64(path)}&id=${esc(v.id)}">${ico("download")}</a><button class="ghost" data-r="${esc(v.id)}">${ico("restore")} ${esc(t("restore"))}</button><button class="danger" data-d="${esc(v.id)}">Delete</button></div></div>`).join("");
     $("h-vl").querySelectorAll("[data-r]").forEach(b => b.onclick = guard(async () => { await api("/api/versions/restore", { body: { path, id: b.dataset.r } }); toast("Version restored"); ov.remove(); if (state.tab === "files") tabFiles(); }));
     $("h-vl").querySelectorAll("[data-d]").forEach(b => b.onclick = guard(async () => { if (confirm("Delete this version?")) { await api("/api/versions/delete", { body: { path, id: b.dataset.d } }); load(); } }));
   };
@@ -1092,37 +1294,37 @@ async function versionsDialog(path, name) {
 
 async function tabSnapshots() {
   const m = $("main"); const d = await api("/api/snapshots");
-  m.innerHTML = head("04", "History", "", "Snapshots", "A snapshot remembers how all of your files looked at one moment, so you can bring back anything that was changed or deleted since.") + `
-  <div class="card">${cardHead("clock", `Take a <em>snapshot</em>`)}
-    <p class="small">Only new and changed files use extra space, and snapshots count toward your storage.</p>
-    <div class="toolbar"><input id="h-sn" placeholder="Name (optional), for example Before cleanup" style="flex:1;min-width:200px"><button id="h-mk">${ico("plus")} Take snapshot</button></div>
-    ${state.me.admin ? `<div class="trow"><div><b>Daily snapshots</b><span>${d.auto ? `On: every person gets an automatic snapshot each day, and the newest ${d.keep_auto} are kept.` : "Off: snapshots are only taken when you ask."}</span></div><button class="sw ${d.auto ? "on" : ""}" id="h-auto" role="switch" aria-checked="${!!d.auto}" aria-label="Daily snapshots"></button></div>` : ""}
+  m.innerHTML = head("04", t("snapshots"), "", t("snapshots"), t("snapshotIntro")) + `
+  <div class="card">${cardHead("clock", esc(t("takeSnapshot")))}
+    <p class="small">${esc(t("snapshotDescription"))}</p>
+    <div class="toolbar"><input id="h-sn" placeholder="${esc(t("snapshotName"))}" style="flex:1;min-width:200px"><button id="h-mk">${ico("plus")} ${esc(t("takeSnapshot"))}</button></div>
+    ${state.me.admin ? `<div class="trow"><div><b>${esc(t("dailySnapshots"))}</b><span>${d.auto ? `${esc(t("dailyOn"))} (${d.keep_auto})` : t("dailyOff")}</span></div><button class="sw ${d.auto ? "on" : ""}" id="h-auto" role="switch" aria-checked="${!!d.auto}" aria-label="${esc(t("dailySnapshots"))}"></button></div>` : ""}
   </div>
-  <div class="card">${cardHead("archive", `Your <em>snapshots</em>`)}
-    ${d.items.length ? d.items.map(x => `<div class="trow"><div><b>${esc(x.name || "Snapshot")}${x.auto ? ` <span class="pill ok">Daily</span>` : ""}</b><span>${fmtWhen(x.created)} · ${x.files} files · ${fmt(x.bytes)}</span></div><div class="toolbar" style="margin:0"><button class="ghost" data-b="${esc(x.id)}">Browse</button><button class="danger" data-d="${esc(x.id)}">Delete</button></div></div>`).join("") : `<div class="empty" style="padding:30px 0">${NEST}<b>No snapshots yet</b><span>Take one above, or turn on daily snapshots.</span></div>`}
+  <div class="card">${cardHead("archive", esc(t("yourSnapshots")))}
+    ${d.items.length ? d.items.map(x => `<div class="trow"><div><b>${esc(x.name || "Snapshot")}${x.auto ? ` <span class="pill ok">${esc(t("daily"))}</span>` : ""}</b><span>${fmtWhen(x.created)} · ${x.files} files · ${fmt(x.bytes)}</span></div><div class="toolbar" style="margin:0"><button class="ghost" data-b="${esc(x.id)}">${esc(t("browse"))}</button><button class="danger" data-d="${esc(x.id)}">${esc(t("delete"))}</button></div></div>`).join("") : `<div class="empty" style="padding:30px 0">${NEST}<b>${esc(t("noSnapshots"))}</b><span>${esc(t("createSnapshotHint"))}</span></div>`}
   </div>`;
-  $("h-mk").onclick = guard(async () => { $("h-mk").disabled = true; try { await api("/api/snapshots/create", { body: { name: $("h-sn").value } }); toast("Snapshot taken"); } finally { tabSnapshots(); } });
+  $("h-mk").onclick = guard(async () => { $("h-mk").disabled = true; try { await api("/api/snapshots/create", { body: { name: $("h-sn").value } }); toast(t("snapshotTaken")); } finally { tabSnapshots(); } });
   const au = $("h-auto"); if (au) au.onclick = guard(async () => { await api("/api/snapshots/auto", { body: { enable: !d.auto } }); tabSnapshots(); });
   m.querySelectorAll("[data-b]").forEach(b => b.onclick = () => browseSnapshot(b.dataset.b, d.items.find(x => x.id === b.dataset.b)));
-  m.querySelectorAll("[data-d]").forEach(b => b.onclick = guard(async () => { if (confirm("Delete this snapshot? Your current files are not affected.")) { await api("/api/snapshots/delete", { body: { id: b.dataset.d } }); tabSnapshots(); } }));
+  m.querySelectorAll("[data-d]").forEach(b => b.onclick = guard(async () => { if (confirm(t("deleteSnapshotConfirm"))) { await api("/api/snapshots/delete", { body: { id: b.dataset.d } }); tabSnapshots(); } }));
 }
 
 // Look inside a snapshot as it was, and bring files or folders back from it.
 function browseSnapshot(id, snap) {
   let cur = "/";
-  const ov = modal(`<div class="sheet-t">${esc(snap.name || "Snapshot")}</div><p class="small mute">${fmtWhen(snap.created)}. Restoring never deletes anything; a file that exists now is kept as a version first.</p><div class="crumbs mono small" id="h-bp" style="padding:4px 8px"></div><div id="h-bl"></div>
-    <div class="toolbar"><button id="h-ba">${ico("restore")} Restore this folder</button><button class="ghost" id="h-bc">Close</button></div>`);
+  const ov = modal(`<div class="sheet-t">${esc(snap.name || "Snapshot")}</div><p class="small mute">${fmtWhen(snap.created)}. ${esc(t("restoring"))}</p><div class="crumbs mono small" id="h-bp" style="padding:4px 8px"></div><div id="h-bl"></div>
+    <div class="toolbar"><button id="h-ba">${ico("restore")} ${esc(t("restoreFolder"))}</button><button class="ghost" id="h-bc">${esc(t("close"))}</button></div>`);
   $("h-bc").onclick = () => ov.remove();
   const restore = guard(async (path) => {
     const r = await api("/api/snapshots/restore", { body: { id, path } });
-    toast(`Restored ${r.restored}, already identical ${r.unchanged}${r.failed ? `, could not restore ${r.failed}` : ""}`);
+    toast(`${t("restored")} ${r.restored}, ${t("alreadyIdentical")} ${r.unchanged}${r.failed ? `, ${t("couldNotRestore")} ${r.failed}` : ""}`);
     if (state.tab === "files") tabFiles();
   });
   const load = guard(async () => {
     const d = await api("/api/snapshots/browse?id=" + q64(id) + "&path=" + q64(cur));
     $("h-bp").textContent = cur;
-    $("h-ba").textContent = cur === "/" ? "Restore everything" : "Restore this folder";
-    $("h-bl").innerHTML = (cur !== "/" ? `<div class="trow" data-up="1" style="cursor:pointer"><div><b>.. (up)</b></div></div>` : "") + (d.items.map(i => `<div class="trow"><div ${i.dir ? `data-o="${esc(i.name)}" style="cursor:pointer"` : ""}><b style="display:flex;align-items:center;gap:8px">${ico(i.dir ? "folder" : "file")} ${esc(i.name)}</b><span>${i.dir ? "Folder" : fmt(i.size) + " · " + fmtWhen(i.mtime)}</span></div><div class="toolbar" style="margin:0">${i.dir ? "" : `<a class="ghost" style="padding:9px 14px;border:1px solid var(--line);border-radius:999px" href="/api/snapshots/download?id=${q64(id)}&path=${q64((cur === "/" ? "" : cur) + "/" + i.name)}">${ico("download")}</a>`}<button class="ghost" data-r="${esc(i.name)}">${ico("restore")} Restore</button></div></div>`).join("") || `<p class="small mute">This folder was empty.</p>`);
+    $("h-ba").textContent = cur === "/" ? t("restoreEverything") : t("restoreFolder");
+    $("h-bl").innerHTML = (cur !== "/" ? `<div class="trow" data-up="1" style="cursor:pointer"><div><b>${esc(t("up"))}</b></div></div>` : "") + (d.items.map(i => `<div class="trow"><div ${i.dir ? `data-o="${esc(i.name)}" style="cursor:pointer"` : ""}><b style="display:flex;align-items:center;gap:8px">${ico(i.dir ? "folder" : "file")} ${esc(i.name)}</b><span>${i.dir ? t("folder") : fmt(i.size) + " · " + fmtWhen(i.mtime)}</span></div><div class="toolbar" style="margin:0">${i.dir ? "" : `<a class="ghost" style="padding:9px 14px;border:1px solid var(--line);border-radius:999px" href="/api/snapshots/download?id=${q64(id)}&path=${q64((cur === "/" ? "" : cur) + "/" + i.name)}">${ico("download")}</a>`}<button class="ghost" data-r="${esc(i.name)}">${ico("restore")} ${esc(t("restore"))}</button></div></div>`).join("") || `<p class="small mute">${esc(t("folderEmpty"))}</p>`);
     const up = $("h-bl").querySelector("[data-up]"); if (up) up.onclick = () => { cur = cur.slice(0, cur.lastIndexOf("/")) || "/"; load(); };
     $("h-bl").querySelectorAll("[data-o]").forEach(el => el.onclick = () => { cur = (cur === "/" ? "" : cur) + "/" + el.dataset.o; load(); });
     $("h-bl").querySelectorAll("[data-r]").forEach(b => b.onclick = () => restore((cur === "/" ? "" : cur) + "/" + b.dataset.r));
@@ -1321,7 +1523,7 @@ async function tabTrash() {
   <div class="card">${d.items.length ? `<div class="toolbar" style="margin:0 0 6px"><span style="flex:1"></span><button class="danger" id="empty">${ico("trash")} Empty trash</button></div>` : ""}
   <div class="tscroll"><table><thead><tr><th>Name</th><th class="hide-sm">Was in</th><th class="hide-sm">Size</th><th>Deleted</th><th></th></tr></thead><tbody>${d.items.map(i => `<tr><td><span class="ttl"><span class="ft k-${i.dir ? "folder" : "file"}" style="width:36px;height:36px;border-radius:11px">${ico(i.dir ? "folder" : "file")}</span>${esc(i.name)}</span></td>
   <td class="hide-sm mute mono small">${esc(i.orig.slice(0, i.orig.lastIndexOf("/")) || "/")}</td><td class="hide-sm mute mono small">${fmt(i.size)}</td><td class="mute mono small">${new Date(i.deleted * 1000).toLocaleDateString()}</td>
-  <td class="actions"><button class="ghost" data-r="${esc(i.id)}">${ico("restore")} Restore</button><button class="danger" data-d="${esc(i.id)}">Delete forever</button></td></tr>`).join("") || `<tr><td colspan="5"><div class="empty" style="padding:34px 0">${NEST}<b>The trash is empty</b><span>Deleted items appear here.</span></div></td></tr>`}</tbody></table></div></div>`;
+  <td class="actions"><button class="ghost" data-r="${esc(i.id)}">${ico("restore")} ${esc(t("restore"))}</button><button class="danger" data-d="${esc(i.id)}">Delete forever</button></td></tr>`).join("") || `<tr><td colspan="5"><div class="empty" style="padding:34px 0">${NEST}<b>The trash is empty</b><span>Deleted items appear here.</span></div></td></tr>`}</tbody></table></div></div>`;
   m.querySelectorAll("[data-r]").forEach(b => b.onclick = guard(async () => { const r = await api("/api/trash/restore", { body: { id: b.dataset.r } }); toast("Restored to " + r.restored); tabTrash(); }));
   m.querySelectorAll("[data-d]").forEach(b => b.onclick = guard(async () => { if (confirm("Delete forever? This can't be undone.")) { await api("/api/trash/delete", { body: { id: b.dataset.d } }); tabTrash(); } }));
   const e = $("empty"); if (e) e.onclick = guard(async () => { if (confirm("Permanently delete everything in the trash?")) { await api("/api/trash/empty", { body: {} }); tabTrash(); } });
@@ -1491,7 +1693,7 @@ function enableEncryption() {
     <label>Passphrase (12+ characters)</label><input id="p1" type="password" autocomplete="new-password">
     <label>Repeat passphrase</label><input id="p2" type="password" autocomplete="new-password">
     <div class="err" id="me"></div>
-    <div class="toolbar"><button id="mo">Encrypt my files</button><button class="ghost" id="mc">Cancel</button></div>`);
+    <div class="toolbar"><button id="mo">Encrypt my files</button><button class="ghost" id="mc">${esc(t("cancel"))}</button></div>`);
   $("mc").onclick = () => ov.remove(); $("p1").focus();
   $("mo").onclick = async () => {
     if ($("p1").value !== $("p2").value) { $("me").textContent = "The passphrases don't match"; return; }
@@ -1506,7 +1708,7 @@ function disableEncryption() {
     <p class="small mute">Every file will be decrypted back into an ordinary file on the drive. Anyone who has the drive will be able to read them. Enter your passphrase or recovery key to continue.</p>
     <label>Passphrase or recovery key</label><input id="p1" type="password" autocomplete="current-password">
     <div class="err" id="me"></div>
-    <div class="toolbar"><button class="danger" id="mo">Decrypt my files</button><button class="ghost" id="mc">Cancel</button></div>`);
+    <div class="toolbar"><button class="danger" id="mo">Decrypt my files</button><button class="ghost" id="mc">${esc(t("cancel"))}</button></div>`);
   $("mc").onclick = () => ov.remove(); $("p1").focus();
   $("mo").onclick = async () => {
     $("mo").disabled = true;
@@ -1572,29 +1774,56 @@ function showUpdate(u) {
 
 async function tabAccount() {
   const m = $("main");
-  m.innerHTML = head("", "", "Settings", "", state.me.admin ? "Your password, where NestNAS keeps everyone's files, and updates." : "Your password, and about NestNAS.") + `
-  <div class="card" style="max-width:640px">${cardHead("key", `Change password`)}
-    <label>Current password</label><input id="o" type="password" autocomplete="current-password"><label>New password (8+ characters)</label><input id="n" type="password" autocomplete="new-password">
-    <div class="err" id="e"></div><button id="go">Change password</button></div>
-  ${state.me.admin ? `<div class="card" style="max-width:640px" id="stc"><p class="mute">Loading…</p></div>` : ""}
-  <div class="card" style="max-width:640px" id="about"><p class="mute">Loading…</p></div>`;
+  m.innerHTML = head("", "", esc(t("account")), "", esc(state.me.admin ? t("settingsDescription") : t("settingsDescriptionUser"))) + `
+  <div class="card" style="max-width:640px">
+    <label for="language">${esc(t("language"))}</label>
+    <select id="language">
+      <option value="auto">${esc(t("automatic"))}</option>
+      <option value="en">${esc(t("english"))}</option>
+      <option value="hi">${esc(t("hindi"))}</option>
+    </select>
+  </div>
+  <div class="card" style="max-width:640px">${cardHead("key", esc(t("changePassword")))}
+    <label>${esc(t("currentPassword"))}</label><input id="o" type="password" autocomplete="current-password">
+    <label>${esc(t("newPassword"))}</label><input id="n" type="password" autocomplete="new-password">
+    <div class="err" id="e"></div><button id="go">${esc(t("changePassword"))}</button>
+  </div>
+  ${state.me.admin ? `<div class="card" style="max-width:640px" id="stc"><p class="mute">${esc(t("loading"))}</p></div>` : ""}
+  <div class="card" style="max-width:640px" id="about"><p class="mute">${esc(t("loading"))}</p></div>`;
+
+  $("language").value = languagePreference;
+  $("language").onchange = () => {
+    languagePreference = $("language").value;
+    try { localStorage.setItem("nn_language", languagePreference); } catch (e) {}
+    viewShell();
+  };
+
   aboutCard();
-  $("go").onclick = async () => { try { await api("/api/password", { body: { old: $("o").value, new: $("n").value } }); toast("Password changed"); $("o").value = $("n").value = ""; $("e").textContent = ""; } catch (e) { $("e").textContent = e.message; } };
+  $("go").onclick = async () => {
+    try {
+      await api("/api/password", { body: { old: $("o").value, new: $("n").value } });
+      toast(t("passwordChanged"));
+      $("o").value = $("n").value = "";
+      $("e").textContent = "";
+    } catch (e) {
+      $("e").textContent = e.message;
+    }
+  };
+
   if (state.me.admin) storageCard();
 }
-
 // Where the files live, and moving them somewhere else (another drive, for example).
 async function storageCard() {
   const el = $("stc"); if (!el || state.tab !== "account") return;
   let d; try { d = await api("/api/storage"); } catch (e) { el.innerHTML = `<p class="mute">${esc(e.message)}</p>`; return; }
   const mv = d.move;
-  el.innerHTML = cardHead("drive", `Storage location`, mv.running ? `<span class="pill ok">Moving</span>` : "") + `
-    <div class="trow" style="border-top:0"><div><b style="word-break:break-all">${esc(d.path)}</b><span>${fmt(d.used)} of files · ${fmt(d.free)} free on this drive</span></div></div>
-    ${mv.running ? `<p class="small">Copying to <code>${esc(mv.to)}</code>: ${fmt(mv.done)} of ${fmt(mv.total)}. Files are paused until it finishes.</p><div class="bar"><div style="width:${mv.total ? Math.round(100 * mv.done / mv.total) : 0}%"></div></div>`
-      : mv.error ? `<p class="small" style="color:var(--bad)">The last move did not complete: ${esc(mv.error)} Nothing was changed.</p>`
-      : mv.finished ? `<p class="small" style="color:var(--ok)">Moved from <code>${esc(mv.from)}</code>.${mv.old_kept ? " The old copy is still there; delete it yourself once you have checked everything." : ""}</p>` : ""}
-    <p class="mute small">Moving copies every user's files, versions, snapshots and search data to the new folder, checks the copy, then switches over. Files can't be opened while it runs.</p>
-    <div class="toolbar"><button class="ghost" id="mvst" ${mv.running ? "disabled" : ""}>${ico("drive")} Change location…</button></div>`;
+  el.innerHTML = cardHead("drive", esc(t("storageLocation")), mv.running ? `<span class="pill ok">${esc(t("moving"))}</span>` : "") + `
+    <div class="trow" style="border-top:0"><div><b style="word-break:break-all">${esc(d.path)}</b><span>${fmt(d.used)} ${esc(t("filesUsed"))} · ${fmt(d.free)} free on this drive</span></div></div>
+    ${mv.running ? `<p class="small">${esc(t("copyingTo"))} <code>${esc(mv.to)}</code>: ${fmt(mv.done)} of ${fmt(mv.total)}. ${esc(t("filesPaused"))}</p><div class="bar"><div style="width:${mv.total ? Math.round(100 * mv.done / mv.total) : 0}%"></div></div>`
+      : mv.error ? `<p class="small" style="color:var(--bad)">${esc(t("moveFailed"))} ${esc(mv.error)} ${esc(t("nothingChanged"))}</p>`
+      : mv.finished ? `<p class="small" style="color:var(--ok)">${esc(t("movedFrom"))} <code>${esc(mv.from)}</code>.${mv.old_kept ? ` ${esc(t("oldCopyKept"))}` : ""}</p>` : ""}
+    <p class="mute small">${esc(t("movingDescription"))}</p>
+    <div class="toolbar"><button class="ghost" id="mvst" ${mv.running ? "disabled" : ""}>${ico("drive")} ${esc(t("changeLocation"))}</button></div>`;
   const b = $("mvst"); if (b) b.onclick = () => pickStorage(d);
   if (mv.running) setTimeout(storageCard, 1500);
 }
@@ -1609,7 +1838,7 @@ function pickStorage(cur) {
     <div class="toolbar" style="margin-top:0"><button class="ghost" id="sp-new">${ico("plus")} New folder</button></div>
     <label class="ck" style="display:flex;gap:10px;align-items:center;margin-top:14px"><input type="checkbox" id="sp-del"> Delete the old copy after the copy has been checked</label>
     <div class="err" id="sp-err"></div>
-    <div class="toolbar"><button id="sp-go">Move storage here</button><button class="ghost" id="sp-x">Cancel</button></div>`);
+    <div class="toolbar"><button id="sp-go">Move storage here</button><button class="ghost" id="sp-x">${esc(t("cancel"))}</button></div>`);
   $("sp-x").onclick = () => ov.remove();
   const load = guard(async p => {
     const d = await api("/api/storage/browse" + (p ? "?path=" + encodeURIComponent(p) : ""));

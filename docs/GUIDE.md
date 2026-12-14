@@ -2,6 +2,7 @@
 
 Everything beyond the [README](../README.md): installing on each system, connecting devices, the network drive, external drives, smart search, security and known limitations.
 
+- [Dashboard language](#dashboard-language)
 - [Install](#install)
 - [Connect a phone](#connect-a-phone)
 - [Network drive (WebDAV)](#network-drive-webdav)
@@ -11,6 +12,17 @@ Everything beyond the [README](../README.md): installing on each system, connect
 - [Ports](#ports)
 - [Security design](#security-design)
 - [Known limitations](#known-limitations)
+
+## Dashboard language
+
+NestNAS supports English and Hindi in the dashboard.
+
+1. Sign in to the NestNAS dashboard.
+2. Open **Account** from the navigation menu.
+3. Find the **Language** setting.
+4. Choose **Automatic**, **English**, or **Hindi**.
+
+Your language preference is saved in this browser and applied when you open the dashboard again.
 
 ## Install
 
