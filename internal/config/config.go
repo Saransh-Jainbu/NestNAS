@@ -7,6 +7,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -21,7 +22,7 @@ var nameRe = regexp.MustCompile(`^[a-z0-9_-]{1,32}$`)
 type User struct {
 	Name       string `json:"name"`
 	Salt       string `json:"salt"`
-	Hash       string `json:"hash"`
+	Hash       string `json:"hash"` // "<iterations>$<hex>"; bare hex = auth.LegacyIterations
 	Admin      bool   `json:"admin"`
 	QuotaBytes int64  `json:"quota_bytes"`
 }
@@ -217,7 +218,7 @@ func (s *Store) Setup(admin, password, storage string, quota int64) error {
 	salt := auth.NewSalt()
 	s.c = Config{
 		StoragePath: storage,
-		Users:       []User{{Name: admin, Salt: salt, Hash: auth.Hash(password, salt), Admin: true, QuotaBytes: quota}},
+		Users:       []User{{Name: admin, Salt: salt, Hash: newHash(password, salt), Admin: true, QuotaBytes: quota}},
 	}
 	return s.save()
 }
@@ -235,10 +236,48 @@ func (s *Store) Authenticate(name, password string) (User, bool) {
 	s.mu.RUnlock()
 	if !found {
 		// Burn comparable time so usernames can't be probed by timing.
-		auth.Hash(password, "00")
+		auth.Hash(password, "00", auth.Iterations)
 		return User{}, false
 	}
-	return u, auth.Verify(password, u.Salt, u.Hash)
+	iter, hash := splitHash(u.Hash)
+	ok := auth.Verify(password, u.Salt, hash, iter)
+	if iter < auth.Iterations {
+		if ok {
+			s.upgradeHash(u, password)
+		} else { // an older hash must not answer faster: that would show the account exists
+			auth.Hash(password, "00", auth.Iterations-iter)
+		}
+	}
+	return u, ok
+}
+
+// newHash is the stored form of a password hash. The iteration count lives inside the string so
+// that an older version of NestNAS, which saves only the fields it knows, can't drop it.
+func newHash(password, salt string) string {
+	return strconv.Itoa(auth.Iterations) + "$" + auth.Hash(password, salt, auth.Iterations)
+}
+
+func splitHash(stored string) (iter int, hash string) {
+	if n, h, ok := strings.Cut(stored, "$"); ok {
+		if iter, err := strconv.Atoi(n); err == nil && iter > 0 {
+			return iter, h
+		}
+	}
+	return auth.LegacyIterations, stored
+}
+
+// upgradeHash raises the cost of a password hash just verified. The salt stays the same: it is
+// what tells a changed password apart, and this one hasn't changed.
+func (s *Store) upgradeHash(u User, password string) {
+	h := newHash(password, u.Salt)
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	for i := range s.c.Users {
+		if x := &s.c.Users[i]; x.Name == u.Name && x.Salt == u.Salt && x.Hash == u.Hash {
+			x.Hash = h
+			_ = s.save() // if it fails, the next sign-in tries again
+		}
+	}
 }
 
 func (s *Store) User(name string) (User, bool) {
@@ -270,7 +309,7 @@ func (s *Store) AddUser(name, password string, quota int64, admin bool) error {
 		}
 	}
 	salt := auth.NewSalt()
-	s.c.Users = append(s.c.Users, User{Name: name, Salt: salt, Hash: auth.Hash(password, salt), Admin: admin, QuotaBytes: quota})
+	s.c.Users = append(s.c.Users, User{Name: name, Salt: salt, Hash: newHash(password, salt), Admin: admin, QuotaBytes: quota})
 	return s.save()
 }
 
@@ -283,7 +322,7 @@ func (s *Store) SetPassword(name, password string) error {
 	for i := range s.c.Users {
 		if s.c.Users[i].Name == name {
 			salt := auth.NewSalt()
-			s.c.Users[i].Salt, s.c.Users[i].Hash = salt, auth.Hash(password, salt)
+			s.c.Users[i].Salt, s.c.Users[i].Hash = salt, newHash(password, salt)
 			return s.save()
 		}
 	}
@@ -370,6 +409,23 @@ func (s *Store) SharesFor(user string) []Share {
 		}
 	}
 	return out
+}
+
+// RemoveShares deletes the user's share links whose path gone reports true for.
+func (s *Store) RemoveShares(user string, gone func(path string) bool) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	keep := []Share{}
+	for _, sh := range s.c.Shares {
+		if sh.User != user || !gone(sh.Path) {
+			keep = append(keep, sh)
+		}
+	}
+	if len(keep) == len(s.c.Shares) {
+		return nil
+	}
+	s.c.Shares = keep
+	return s.save()
 }
 
 // MoveSharePaths keeps share links working after a file or folder is moved from one path to another.

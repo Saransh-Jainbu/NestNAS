@@ -14,9 +14,12 @@ import (
 	"github.com/Saransh-Jainbu/nestnas/internal/web"
 )
 
+const tooManyMsg = "Too many attempts. Try again in a few minutes."
+
 // ---------- sessions ----------
 
-func (s *Server) startSession(w http.ResponseWriter, r *http.Request, user string, extra map[string]interface{}) {
+// startSession signs u in; u is the account as it was when its password was checked.
+func (s *Server) startSession(w http.ResponseWriter, r *http.Request, u config.User, extra map[string]interface{}) {
 	tok := auth.Token(32)
 	s.mu.Lock()
 	for k, v := range s.sessions { // opportunistic cleanup
@@ -24,7 +27,7 @@ func (s *Server) startSession(w http.ResponseWriter, r *http.Request, user strin
 			delete(s.sessions, k)
 		}
 	}
-	s.sessions[tok] = session{user, time.Now().Add(sessionTTL)}
+	s.sessions[tok] = session{u.Name, u.Salt, time.Now().Add(sessionTTL)}
 	s.mu.Unlock()
 	http.SetCookie(w, &http.Cookie{Name: cookieName, Value: tok, Path: "/", HttpOnly: true,
 		SameSite: http.SameSiteStrictMode, Secure: r.TLS != nil, MaxAge: int(sessionTTL.Seconds())})
@@ -50,7 +53,30 @@ func (s *Server) currentUser(r *http.Request) (config.User, bool) {
 	if !ok {
 		return config.User{}, false
 	}
-	return s.st.User(sess.user) // fails if the user was deleted
+	u, ok := s.st.User(sess.user) // fails if the user was deleted
+	if !ok || u.Salt != sess.salt {
+		return config.User{}, false // the password has changed since
+	}
+	return u, true
+}
+
+// keepOnlySession signs the user out everywhere except the request's own session, which carries
+// on under the new password.
+func (s *Server) keepOnlySession(r *http.Request, u config.User) {
+	c, err := r.Cookie(cookieName)
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	for tok, sess := range s.sessions {
+		if sess.user != u.Name {
+			continue
+		}
+		if err == nil && tok == c.Value {
+			sess.salt = u.Salt
+			s.sessions[tok] = sess
+		} else {
+			delete(s.sessions, tok)
+		}
+	}
 }
 
 type userHandler func(w http.ResponseWriter, r *http.Request, u config.User)
@@ -89,19 +115,6 @@ func (s *Server) adminOnly(h userHandler) http.HandlerFunc {
 	})
 }
 
-func (s *Server) tooManyFails(ip string) bool {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	recent := s.fails[ip][:0]
-	for _, t := range s.fails[ip] {
-		if time.Since(t) < 10*time.Minute {
-			recent = append(recent, t)
-		}
-	}
-	s.fails[ip] = recent
-	return len(recent) >= 8
-}
-
 // ---------- pages & auth endpoints ----------
 
 func (s *Server) index(w http.ResponseWriter, r *http.Request) {
@@ -111,13 +124,14 @@ func (s *Server) index(w http.ResponseWriter, r *http.Request) {
 	}
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
 	w.Header().Set("Cache-Control", "no-cache")
-	w.Header().Set("Content-Security-Policy", "default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-inline'; frame-ancestors 'none'")
+	w.Header().Set("Content-Security-Policy", "default-src 'self'; img-src 'self' data:; media-src 'self' blob:; style-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-inline'; frame-ancestors 'none'")
 	_, _ = w.Write(web.Index)
 }
 
 func (s *Server) status(w http.ResponseWriter, r *http.Request) {
 	_, logged := s.currentUser(r)
 	jsonOut(w, 200, map[string]interface{}{"setup_needed": !s.st.Configured(), "logged_in": logged, "version": s.Version,
+		"setup_here": fromThisComputer(r), "setup_url": "http://localhost:" + itoa(s.Port),
 		"storage_ok": !s.st.Configured() || s.storageOK(), "moving": s.isMoving(),
 		"encrypted": s.encrypted(), "locked": s.st.Configured() && s.storageOK() && s.locked(), "tls": s.TLSPort > 0})
 }
@@ -129,6 +143,10 @@ func (s *Server) setup(w http.ResponseWriter, r *http.Request) {
 	}
 	if s.st.Configured() {
 		jerr(w, 409, "already set up")
+		return
+	}
+	if !fromThisComputer(r) { // otherwise whoever on the network gets here first owns the NAS
+		jerr(w, 403, "For safety, setup only works on the computer NestNAS runs on. Open http://localhost:"+itoa(s.Port)+" there.")
 		return
 	}
 	var d struct {
@@ -211,7 +229,12 @@ func (s *Server) setup(w http.ResponseWriter, r *http.Request) {
 		extra = map[string]interface{}{"recovery_key": recovery}
 	}
 	s.initStorageIdentity(storage)
-	s.startSession(w, r, d.Username, extra)
+	u, ok := s.st.User(d.Username)
+	if !ok {
+		jerr(w, 500, "setup failed")
+		return
+	}
+	s.startSession(w, r, u, extra)
 }
 
 func (s *Server) login(w http.ResponseWriter, r *http.Request) {
@@ -219,25 +242,23 @@ func (s *Server) login(w http.ResponseWriter, r *http.Request) {
 		jerr(w, 405, "POST only")
 		return
 	}
-	ip := clientIP(r)
-	if s.tooManyFails(ip) {
-		jerr(w, 429, "Too many attempts. Try again in a few minutes.")
-		return
-	}
 	var d struct{ Username, Password string }
 	if !readJSON(w, r, &d) {
 		return
 	}
+	done, allowed := s.beginAttempt(clientIP(r))
+	if !allowed {
+		jerr(w, 429, tooManyMsg)
+		return
+	}
 	u, ok := s.st.Authenticate(strings.ToLower(strings.TrimSpace(d.Username)), d.Password)
+	done(!ok)
 	if !ok {
-		s.mu.Lock()
-		s.fails[ip] = append(s.fails[ip], time.Now())
-		s.mu.Unlock()
 		time.Sleep(time.Second)
 		jerr(w, 401, "Wrong username or password")
 		return
 	}
-	s.startSession(w, r, u.Name, nil)
+	s.startSession(w, r, u, nil)
 }
 
 func (s *Server) logout(w http.ResponseWriter, r *http.Request) {
@@ -270,7 +291,14 @@ func (s *Server) changePassword(w http.ResponseWriter, r *http.Request, u config
 	if r.Method != http.MethodPost || !readJSON(w, r, &d) {
 		return
 	}
-	if _, ok := s.st.Authenticate(u.Name, d.Old); !ok {
+	done, allowed := s.beginAttempt(clientIP(r))
+	if !allowed {
+		jerr(w, 429, tooManyMsg)
+		return
+	}
+	_, ok := s.st.Authenticate(u.Name, d.Old)
+	done(!ok)
+	if !ok {
 		jerr(w, 403, "Current password is wrong")
 		return
 	}
@@ -279,5 +307,8 @@ func (s *Server) changePassword(w http.ResponseWriter, r *http.Request, u config
 		return
 	}
 	s.clearDavCache()
+	if now, ok := s.st.User(u.Name); ok {
+		s.keepOnlySession(r, now)
+	}
 	jsonOut(w, 200, map[string]bool{"ok": true})
 }

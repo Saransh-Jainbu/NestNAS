@@ -6,6 +6,7 @@ import android.content.ActivityNotFoundException;
 import android.content.ClipData;
 import android.content.Intent;
 import android.content.SharedPreferences;
+import android.content.pm.ActivityInfo;
 import android.graphics.Color;
 import android.net.Uri;
 import android.net.http.SslError;
@@ -14,6 +15,7 @@ import android.text.InputType;
 import android.util.Base64;
 import android.util.TypedValue;
 import android.view.Gravity;
+import android.view.View;
 import android.view.ViewGroup;
 import android.webkit.CookieManager;
 import android.webkit.SslErrorHandler;
@@ -26,6 +28,7 @@ import android.webkit.WebView;
 import android.webkit.WebViewClient;
 import android.widget.Button;
 import android.widget.EditText;
+import android.widget.FrameLayout;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
@@ -56,6 +59,8 @@ public class MainActivity extends Activity {
     private X509Certificate ca;     // the NAS's own certificate authority
     private ValueCallback<Uri[]> fileCallback;
     private AlertDialog problem;
+    private View fullVideo;         // the video while it is full screen, else null
+    private WebChromeClient.CustomViewCallback fullVideoDone;
 
     @Override
     protected void onCreate(Bundle state) {
@@ -70,11 +75,10 @@ public class MainActivity extends Activity {
                 ca = null;
             }
         }
-        if (!handleLink(getIntent())) {
-            if (base == null) showSetup();
-            else showWeb();
-        }
+        if (base == null) showSetup();
+        else showWeb();
         if (web != null && state != null) web.restoreState(state);
+        if (state == null) handleLink(getIntent());
     }
 
     @Override
@@ -89,16 +93,17 @@ public class MainActivity extends Activity {
         if (web != null) web.saveState(out);
     }
 
+    /** A nestnas:// link from outside the app. Anything can send one, so the user is asked first. */
+    private void handleLink(Intent i) {
+        if (i == null || !Intent.ACTION_VIEW.equals(i.getAction()) || i.getData() == null) return;
+        openCode(i.getData(), true);
+    }
+
     /** nestnas://connect?u=<address>&fp=<CA SHA-256>, from the QR code. */
-    private boolean handleLink(Intent i) {
-        if (i == null || !Intent.ACTION_VIEW.equals(i.getAction()) || i.getData() == null) return false;
-        Uri u = i.getData();
-        if (!"nestnas".equals(u.getScheme())) return false;
+    private void openCode(Uri u, boolean ask) {
+        if (!"nestnas".equals(u.getScheme()) || !u.isHierarchical()) return;
         String addr = u.getQueryParameter("u");
-        if (addr == null) return false;
-        if (base == null) showSetup();
-        connect(addr, u.getQueryParameter("fp"));
-        return true;
+        if (addr != null) connect(addr, u.getQueryParameter("fp"), ask);
     }
 
     private static String origin(String addr) {
@@ -111,7 +116,7 @@ public class MainActivity extends Activity {
     }
 
     /** Fetch the NAS's certificate authority, check it, and save the NAS. */
-    private void connect(String addr, String fp) {
+    private void connect(String addr, String fp, boolean ask) {
         String o = origin(addr);
         if (o == null) {
             toast("That doesn't look like a NestNAS address.");
@@ -124,13 +129,19 @@ public class MainActivity extends Activity {
                 String got = Trust.sha256Hex(der);
                 runOnUiThread(() -> {
                     if (fp != null && !fp.isEmpty()) {
-                        if (Trust.normFP(fp).equals(got)) save(o, der);
-                        else alert("This isn't the right NAS", "The code you scanned belongs to a different NestNAS than the one at " + o + ". Scan the code again on your computer.");
+                        if (!Trust.normFP(fp).equals(got)) alert("This isn't the right NAS", "The code you scanned belongs to a different NestNAS than the one at " + o + ". Scan the code again on your computer.");
+                        else if (!ask) save(o, der);
+                        else new AlertDialog.Builder(this)
+                                .setTitle("Connect to this NAS?")
+                                .setMessage((base == null ? "" : "This replaces the NAS you use now (" + base + ").\n\n") + "A link asks NestNAS to connect to " + o + ". Only continue if you just scanned the code on your own computer.")
+                                .setPositiveButton("Connect", (d, w) -> save(o, der))
+                                .setNegativeButton("Cancel", null)
+                                .show();
                         return;
                     }
                     new AlertDialog.Builder(this)
                             .setTitle("Is this your NAS?")
-                            .setMessage("Check that this fingerprint matches the one in Connect & security on your computer:\n\n" + Trust.prettyFP(got))
+                            .setMessage((base == null ? "" : "This replaces the NAS you use now (" + base + ").\n\n") + "Check that this fingerprint of " + o + " matches the one in Connect & security on your computer:\n\n" + Trust.prettyFP(got))
                             .setPositiveButton("It matches", (d, w) -> save(o, der))
                             .setNegativeButton("Cancel", null)
                             .show();
@@ -150,6 +161,7 @@ public class MainActivity extends Activity {
         }
         prefs.edit().putString("base", o).putString("ca", Base64.encodeToString(der, Base64.NO_WRAP)).apply();
         base = o;
+        hideFullVideo(); // it sits above the WebView, so it would outlive it
         if (web != null) {
             web.destroy();
             web = null;
@@ -161,6 +173,7 @@ public class MainActivity extends Activity {
         prefs.edit().clear().apply();
         base = null;
         ca = null;
+        hideFullVideo(); // it sits above the WebView, so it would outlive it
         if (web != null) {
             web.destroy();
             web = null;
@@ -219,7 +232,7 @@ public class MainActivity extends Activity {
         col.addView(addr, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
         Button go = new Button(this);
         go.setText("Connect");
-        go.setOnClickListener(v -> connect(addr.getText().toString(), null));
+        go.setOnClickListener(v -> connect(addr.getText().toString(), null, false));
         col.addView(go, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
 
         ScrollView sv = new ScrollView(this);
@@ -236,10 +249,9 @@ public class MainActivity extends Activity {
                     String raw = b.getRawValue();
                     if (raw == null) return;
                     if (raw.startsWith("nestnas://")) {
-                        Intent i = new Intent(Intent.ACTION_VIEW, Uri.parse(raw));
-                        handleLink(i);
+                        openCode(Uri.parse(raw), false); // scanned inside the app, on purpose
                     } else if (raw.startsWith("https://") || raw.startsWith("http://")) {
-                        connect(raw, null);
+                        connect(raw, null, false);
                     } else {
                         toast("That isn't a NestNAS code.");
                     }
@@ -297,6 +309,17 @@ public class MainActivity extends Activity {
         });
 
         web.setWebChromeClient(new WebChromeClient() {
+            // A WebView only offers full screen for video when the app handles these two.
+            @Override
+            public void onShowCustomView(View view, CustomViewCallback done) {
+                showFullVideo(view, done);
+            }
+
+            @Override
+            public void onHideCustomView() {
+                hideFullVideo();
+            }
+
             @Override
             public boolean onShowFileChooser(WebView v, ValueCallback<Uri[]> cb, FileChooserParams p) {
                 if (fileCallback != null) fileCallback.onReceiveValue(null);
@@ -317,6 +340,33 @@ public class MainActivity extends Activity {
         web.setDownloadListener((url, ua, disposition, mime, length) -> Downloader.start(this, url, disposition, mime, ca));
         setContentView(web);
         web.loadUrl(base + "/");
+    }
+
+    // ---------- full screen video ----------
+
+    private void showFullVideo(View view, WebChromeClient.CustomViewCallback done) {
+        if (fullVideo != null) {
+            done.onCustomViewHidden();
+            return;
+        }
+        fullVideo = view;
+        fullVideoDone = done;
+        view.setBackgroundColor(Color.BLACK);
+        ((FrameLayout) getWindow().getDecorView()).addView(view, new FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+        getWindow().getDecorView().setSystemUiVisibility(View.SYSTEM_UI_FLAG_FULLSCREEN
+                | View.SYSTEM_UI_FLAG_HIDE_NAVIGATION | View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY);
+        setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE);
+    }
+
+    private void hideFullVideo() {
+        if (fullVideo == null) return;
+        ((FrameLayout) getWindow().getDecorView()).removeView(fullVideo);
+        fullVideo = null;
+        getWindow().getDecorView().setSystemUiVisibility(View.SYSTEM_UI_FLAG_VISIBLE);
+        setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED);
+        fullVideoDone.onCustomViewHidden();
+        fullVideoDone = null;
     }
 
     private void showProblem(String msg) {
@@ -352,7 +402,8 @@ public class MainActivity extends Activity {
 
     @Override
     public void onBackPressed() {
-        if (web != null && web.canGoBack()) web.goBack();
+        if (fullVideo != null) hideFullVideo();
+        else if (web != null && web.canGoBack()) web.goBack();
         else super.onBackPressed();
     }
 

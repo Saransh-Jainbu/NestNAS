@@ -19,7 +19,7 @@ import (
 // that does not touch file contents, so an admin can log in and unlock.
 func lockExempt(p string) bool {
 	switch p {
-	case "/api/me", "/api/list", "/api/smart", "/api/system", "/api/password", "/api/shares", "/api/share/delete", "/api/network", "/api/network/scan", "/api/about", "/api/update", "/api/update/install", "/api/trusted", "/api/trusted/off", "/api/qr":
+	case "/api/me", "/api/list", "/api/smart", "/api/system", "/api/password", "/api/shares", "/api/share/delete", "/api/network", "/api/network/scan", "/api/monitor", "/api/about", "/api/update", "/api/update/install", "/api/trusted", "/api/trusted/off", "/api/qr":
 		return true
 	}
 	return strings.HasPrefix(p, "/api/vault") || strings.HasPrefix(p, "/api/users")
@@ -63,15 +63,14 @@ func (s *Server) vaultUnlock(w http.ResponseWriter, r *http.Request, u config.Us
 		jerr(w, 400, "Storage encryption isn't turned on")
 		return
 	}
-	ip := clientIP(r)
-	if s.tooManyFails(ip) {
-		jerr(w, 429, "Too many attempts. Try again in a few minutes.")
+	done, allowed := s.beginAttempt(clientIP(r))
+	if !allowed {
+		jerr(w, 429, tooManyMsg)
 		return
 	}
-	if err := s.vault.Unlock(s.st.StoragePath(), d.Secret); err != nil {
-		s.mu.Lock()
-		s.fails[ip] = append(s.fails[ip], time.Now())
-		s.mu.Unlock()
+	err := s.vault.Unlock(s.st.StoragePath(), d.Secret)
+	done(err != nil)
+	if err != nil {
 		time.Sleep(time.Second)
 		jerr(w, 401, "Wrong passphrase or recovery key")
 		return
@@ -84,6 +83,7 @@ func (s *Server) vaultLock(w http.ResponseWriter, r *http.Request, u config.User
 		return
 	}
 	s.vault.Lock()
+	s.stopStreams(nil) // converted video still in memory goes with the key
 	s.mu.Lock()
 	s.autoAt = time.Now().Add(time.Hour) // a manual lock must stick: no auto-unlock until restart
 	s.mu.Unlock()
@@ -99,7 +99,14 @@ func (s *Server) vaultPassphrase(w http.ResponseWriter, r *http.Request, u confi
 		jerr(w, 400, "New passphrase must be at least 12 characters")
 		return
 	}
-	if err := s.vault.ChangePassphrase(s.st.StoragePath(), d.Old, d.New); err != nil {
+	done, allowed := s.beginAttempt(clientIP(r))
+	if !allowed {
+		jerr(w, 429, tooManyMsg)
+		return
+	}
+	err := s.vault.ChangePassphrase(s.st.StoragePath(), d.Old, d.New)
+	done(err == vault.ErrBadSecret)
+	if err != nil {
 		if err == vault.ErrBadSecret {
 			jerr(w, 403, "Current passphrase is wrong")
 		} else {
@@ -123,7 +130,14 @@ func (s *Server) vaultAutoUnlock(w http.ResponseWriter, r *http.Request, u confi
 		return
 	}
 	if d.Enable {
-		if err := vault.New().Unlock(s.st.StoragePath(), d.Secret); err != nil { // re-check the passphrase
+		done, allowed := s.beginAttempt(clientIP(r))
+		if !allowed {
+			jerr(w, 429, tooManyMsg)
+			return
+		}
+		err := vault.New().Unlock(s.st.StoragePath(), d.Secret) // re-check the passphrase
+		done(err != nil)
+		if err != nil {
 			jerr(w, 403, "Wrong passphrase")
 			return
 		}

@@ -1,6 +1,7 @@
 package server
 
 import (
+	"errors"
 	"io"
 	"net/http"
 	"os"
@@ -23,6 +24,21 @@ type entry struct {
 	Dir   bool   `json:"dir"`
 	Size  int64  `json:"size"`
 	MTime int64  `json:"mtime"`
+}
+
+const reservedNameMsg = "That name is reserved by NestNAS. Choose another one."
+
+// reserved reports whether abs would be one of NestNAS's own folders at the top of the user's
+// folder. resolve stops paths that go into them; anything that creates a name (upload, rename,
+// move) must check this too, because NestNAS trusts what it finds there.
+func reserved(root, abs string) bool {
+	return filepath.Dir(abs) == root && internalName(filepath.Base(abs))
+}
+
+// storedPath turns a path kept in one of NestNAS's records into a location inside root; ".."
+// can't climb out of it.
+func storedPath(root, rel string) string {
+	return filepath.Join(root, filepath.FromSlash(path.Clean("/"+filepath.ToSlash(rel))))
 }
 
 // resolve returns the user's root and the absolute path of rel inside it.
@@ -141,6 +157,10 @@ func (s *Server) upload(w http.ResponseWriter, r *http.Request, u config.User) {
 		return
 	}
 	dest := filepath.Join(folder, name)
+	if reserved(root, dest) {
+		jerr(w, 400, reservedNameMsg)
+		return
+	}
 	if fi, err := os.Lstat(dest); err == nil && fi.IsDir() {
 		jerr(w, 409, "A folder with that name exists")
 		return
@@ -162,32 +182,39 @@ func (s *Server) upload(w http.ResponseWriter, r *http.Request, u config.User) {
 		jerr(w, 500, "can't write")
 		return
 	}
+	defer s.trackTemp(tmp.Name())()
 	cw, err := s.newContentWriter(tmp)
 	if err != nil {
-		tmp.Close()
+		_ = tmp.Close()
 		os.Remove(tmp.Name())
 		contentErr(w, err)
 		return
 	}
-	n, err := io.Copy(cw, io.LimitReader(r.Body, remaining+1))
+	n, err := io.Copy(cw, io.LimitReader(newDiskGuard(r.Body, root), remaining+1))
 	if cerr := cw.Close(); err == nil { // Close writes the final encrypted chunk
 		err = cerr
 	}
-	tmp.Close()
+	if cerr := tmp.Close(); err == nil {
+		err = cerr
+	}
 	if err != nil || n > remaining {
 		os.Remove(tmp.Name())
 		if err == nil {
 			jerr(w, 413, "Not enough space left in your NAS allowance")
+		} else if errors.Is(err, errDiskFull) {
+			jerr(w, 507, "The laptop's disk is nearly full")
 		} else {
 			jerr(w, 400, "upload interrupted")
 		}
 		return
 	}
-	undo := s.saveVersion(root, dest)
-	if err := os.Rename(tmp.Name(), dest); err != nil {
+	if err := s.commitUpload(u, root, tmp.Name(), dest, n); err != nil {
 		os.Remove(tmp.Name())
-		undo()
-		jerr(w, 500, "can't save file")
+		if errors.Is(err, errOverQuota) {
+			jerr(w, 413, "Not enough space left in your NAS allowance")
+		} else {
+			jerr(w, 500, "can't save file")
+		}
 		return
 	}
 	_ = os.Chmod(dest, 0o644)
@@ -229,6 +256,7 @@ func (s *Server) remove(w http.ResponseWriter, r *http.Request, u config.User) {
 		jerr(w, 500, "delete failed")
 		return
 	}
+	s.revokeShares(u.Name, root, relOf(root, abs))
 	jsonOut(w, 200, map[string]bool{"ok": true})
 }
 
@@ -243,6 +271,10 @@ func (s *Server) rename(w http.ResponseWriter, r *http.Request, u config.User) {
 		return
 	}
 	dest := filepath.Join(filepath.Dir(abs), d.Name)
+	if reserved(root, dest) {
+		jerr(w, 400, reservedNameMsg)
+		return
+	}
 	if _, err := os.Lstat(dest); err == nil {
 		jerr(w, 409, "That name is already taken")
 		return
@@ -251,10 +283,14 @@ func (s *Server) rename(w http.ResponseWriter, r *http.Request, u config.User) {
 		jerr(w, 500, "rename failed")
 		return
 	}
+	_ = s.st.MoveSharePaths(u.Name, relOf(root, abs), relOf(root, dest))
+	s.moveWatch(u.Name, d.Path, path.Join(path.Dir(path.Clean("/"+d.Path)), d.Name))
 	jsonOut(w, 200, map[string]bool{"ok": true})
 }
 
 // ---------- share links ----------
+
+const maxShareHours = 24 * 365 * 10
 
 func (s *Server) createShare(w http.ResponseWriter, r *http.Request, u config.User) {
 	var d struct {
@@ -264,7 +300,11 @@ func (s *Server) createShare(w http.ResponseWriter, r *http.Request, u config.Us
 	if r.Method != http.MethodPost || !readJSON(w, r, &d) {
 		return
 	}
-	_, abs, err := s.resolve(u, d.Path)
+	if d.Hours < 0 || d.Hours > maxShareHours {
+		jerr(w, 400, "Choose how many hours the link should work, or 0 for no end")
+		return
+	}
+	root, abs, err := s.resolve(u, d.Path)
 	if err != nil {
 		jerr(w, 400, "bad path")
 		return
@@ -273,7 +313,7 @@ func (s *Server) createShare(w http.ResponseWriter, r *http.Request, u config.Us
 		jerr(w, 400, "Only files can be shared")
 		return
 	}
-	sh, err := s.st.AddShare(u.Name, path.Clean("/"+d.Path), time.Duration(d.Hours*float64(time.Hour)))
+	sh, err := s.st.AddShare(u.Name, relOf(root, abs), time.Duration(d.Hours*float64(time.Hour)))
 	if err != nil {
 		jerr(w, 500, "can't create link")
 		return

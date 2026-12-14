@@ -28,7 +28,10 @@ const (
 	versionsDays = 90
 )
 
+// internalName reports whether n names one of NestNAS's own folders. Case is ignored, and so are
+// trailing dots and spaces, which Windows and some drive formats drop from names.
 func internalName(n string) bool {
+	n = strings.TrimRight(n, ". ")
 	return strings.EqualFold(n, trashName) || strings.EqualFold(n, versionsName) || strings.EqualFold(n, snapshotsName) || strings.EqualFold(n, searchName)
 }
 
@@ -183,26 +186,26 @@ func (s *Server) versionDelete(w http.ResponseWriter, r *http.Request, u config.
 }
 
 // copyInto writes a copy of src into a hidden temp file in dir and returns its path.
-func copyInto(dir, src string) (string, int64, error) {
+func copyInto(dir, src string) (string, error) {
 	in, err := os.Open(src)
 	if err != nil {
-		return "", 0, err
+		return "", err
 	}
-	defer in.Close()
+	defer func() { _ = in.Close() }()
 	tmp, err := os.CreateTemp(dir, ".restore-*.part")
 	if err != nil {
-		return "", 0, err
+		return "", err
 	}
-	n, err := io.Copy(tmp, in)
+	_, err = io.Copy(tmp, in)
 	if cerr := tmp.Close(); err == nil {
 		err = cerr
 	}
 	if err != nil {
 		os.Remove(tmp.Name())
-		return "", 0, err
+		return "", err
 	}
 	_ = os.Chmod(tmp.Name(), 0o644)
-	return tmp.Name(), n, nil
+	return tmp.Name(), nil
 }
 
 // versionRestore puts an old version back as the current file. The current file, if any,
@@ -223,10 +226,12 @@ func (s *Server) versionRestore(w http.ResponseWriter, r *http.Request, u config
 		jerr(w, 404, "that version no longer exists")
 		return
 	}
-	if used := s.usedBytes(u.Name, root, true); used+fi.Size() > u.QuotaBytes {
+	release, fits := s.reserve(u, root, fi.Size())
+	if !fits {
 		jerr(w, 413, "Not enough space left in your NAS allowance")
 		return
 	}
+	defer release()
 	if ex, err := os.Lstat(abs); err == nil && ex.IsDir() {
 		jerr(w, 409, "A folder with that name exists")
 		return
@@ -235,7 +240,7 @@ func (s *Server) versionRestore(w http.ResponseWriter, r *http.Request, u config
 		jerr(w, 400, "can't recreate the folder")
 		return
 	}
-	tmp, _, err := copyInto(filepath.Dir(abs), src)
+	tmp, err := copyInto(filepath.Dir(abs), src)
 	if err != nil {
 		jerr(w, 500, "couldn't restore that version")
 		return

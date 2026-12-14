@@ -110,7 +110,7 @@ func (m *Manager) createCA(crtPath, keyPath string) error {
 	}
 	host, _ := os.Hostname()
 	host = strings.ToLower(host)
-	dns := []string{"localhost", "local", "ts.net"}
+	dns := []string{"localhost", "local"}
 	if host != "" && !strings.ContainsAny(host, " ._") {
 		dns = append(dns, host)
 	}

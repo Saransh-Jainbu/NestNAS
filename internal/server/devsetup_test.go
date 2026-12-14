@@ -9,15 +9,26 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/Saransh-Jainbu/nestnas/internal/config"
 	"github.com/Saransh-Jainbu/nestnas/internal/tlsutil"
 )
+
+// emptyStore is a NAS that hasn't been set up; the background loops need a store to look at.
+func emptyStore(t *testing.T) *config.Store {
+	t.Helper()
+	st, err := config.Open(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	return st
+}
 
 func TestProfileEmbedsTheCA(t *testing.T) {
 	m, err := tlsutil.Open(t.TempDir())
 	if err != nil {
 		t.Fatal(err)
 	}
-	s := New(nil, "t", 0)
+	s := New(emptyStore(t), "t", 0)
 	s.EnableTLS(8443, m.CAPEM(), m.Fingerprint())
 
 	rec := httptest.NewRecorder()
@@ -81,7 +92,7 @@ func TestProfileEmbedsTheCA(t *testing.T) {
 
 func TestDeviceSetupServesOnlyPublicMaterial(t *testing.T) {
 	m, _ := tlsutil.Open(t.TempDir())
-	s := New(nil, "t", 0)
+	s := New(emptyStore(t), "t", 0)
 	s.EnableTLS(8443, m.CAPEM(), m.Fingerprint())
 	h := s.SetupHandler()
 	get := func(method, path string) *httptest.ResponseRecorder {
