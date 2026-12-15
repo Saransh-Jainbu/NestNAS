@@ -634,7 +634,11 @@ const authShell = (eyebrow, title, inner) => `<div class="auth"><div class="auth
   <div class="card auth-card"><div class="eyebrow mono">${eyebrow}</div><h1>${title}</h1>${inner}</div></div></div>`;
 
 function viewSetupElsewhere(url) {
-  $app.innerHTML = authShell("Setup", "Set up <em>NestNAS</em>", `<p class="mute">For safety, setup only works on the computer NestNAS runs on. Open <b>${esc(url)}</b> there, finish setup, then reload this page.</p><button class="fullbtn" id="again">Reload</button>`);
+  // Extract port from URL like http://localhost:8080
+  const match = url.match(/^http:\/\/[^:]+:(\d+)/);
+  const port = match ? match[1] : '8080';
+  const sshCmd = `ssh -L ${port}:localhost:${port} you@the-nas-computer`;
+  $app.innerHTML = authShell("Setup", "Set up <em>NestNAS</em>", `<p class="mute">For safety, setup only works on the computer NestNAS runs on. Open <b>${esc(url)}</b> there, <b>or use this SSH tunnel</b> to access it from elsewhere:<br><code class="mono">${esc(sshCmd)}</code> then open <b>http://localhost:${port}</b>, finish setup, then reload this page.</p><button class="fullbtn" id="again">Reload</button>`);
   $("again").onclick = () => location.reload();
 }
 
