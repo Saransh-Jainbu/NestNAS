@@ -2,6 +2,7 @@
 
 Everything beyond the [README](../README.md): installing on each system, connecting devices, the network drive, external drives, smart search, security and known limitations.
 
+- [Dashboard language](#dashboard-language)
 - [Install](#install)
 - [Connect a phone](#connect-a-phone)
 - [Network drive (WebDAV)](#network-drive-webdav)
@@ -14,6 +15,16 @@ Everything beyond the [README](../README.md): installing on each system, connect
 - [Security design](#security-design)
 - [Known limitations](#known-limitations)
 
+## Dashboard language
+
+The dashboard currently uses English. You can choose **Automatic** (browser) or **English** from the Language setting.
+
+1. Sign in to the NestNAS dashboard.
+2. Open **Settings** from the navigation menu.
+3. Find the **Language** setting.
+4. Choose **Automatic** or **English**.
+
+Your preference is saved in this browser.
 ## Install
 
 ### One line
