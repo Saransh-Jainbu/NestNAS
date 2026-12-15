@@ -294,13 +294,13 @@ button.ghost.on{background:var(--tint);color:var(--accent);border-color:var(--ac
 .vtitle{font:400 18px var(--serif);word-break:break-all}
 .vc{font:12px var(--mono);color:var(--mute)}
 .viewer button.ghost{color:var(--text);border-color:var(--line)}
-.vstage{flex:1;display:flex;overflow:auto;padding:8px;min-height:0}
+.vstage{flex:1;display:flex;overflow:auto;padding:8px;min-height:0}.vstage.photo-zoom{overflow:hidden;touch-action:none;align-items:center;justify-content:center}.vzoom-reset{position:absolute;right:18px;top:18px;z-index:3;padding:8px 14px;border-radius:20px;background:var(--glass);color:var(--text);border:1px solid var(--line)}.vzoom-reset[hidden]{display:none}
 .vstage>*{margin:auto}
 .vppl{position:absolute;left:0;right:0;bottom:16px;display:flex;gap:8px;justify-content:center;flex-wrap:wrap;padding:0 70px;pointer-events:none;z-index:2}
 .vchip{pointer-events:auto;display:flex;align-items:center;gap:8px;padding:4px 14px 4px 4px;border-radius:999px;background:var(--glass);border:1px solid var(--line);color:var(--text);font-size:13px;min-height:0;backdrop-filter:blur(8px)}
 .vchip img{width:30px;height:30px;border-radius:50%;object-fit:cover}
-.vimg{max-width:100%;max-height:100%;object-fit:contain;cursor:zoom-in;border-radius:6px}
-.vimg.zoom{max-width:none;max-height:none;cursor:zoom-out}
+.vimg{max-width:100%;max-height:100%;object-fit:contain;cursor:grab;border-radius:6px;transform-origin:center;user-select:none;-webkit-user-drag:none;touch-action:none}.vimg.zoom{cursor:grabbing}
+
 .vmedia{max-width:100%;max-height:100%;border-radius:10px}
 .player{background:#000;color:#fff}.player .vtitle,.player .ib,.player button.ghost{color:#fff!important}
 .player .vbar{flex-wrap:wrap}.player select{width:auto;max-width:46vw}
@@ -1072,43 +1072,173 @@ function openViewer(items, start) {
   document.body.appendChild(ov);
   const q = id => ov.querySelector("#" + id);
   const src = it => "/api/view?path=" + encodeURIComponent(it.path);
+
+  let zoomWheelHandler = null;
+
   function show() {
     const it = items[i], st = q("vs"); st.innerHTML = "";
+    st.classList.remove("photo-zoom");
+    if (zoomWheelHandler) st.removeEventListener("wheel", zoomWheelHandler);
+    zoomWheelHandler = null;
     q("vt").textContent = it.name; q("vc").textContent = items.length > 1 ? `${i + 1} / ${items.length}` : "";
     q("vp").hidden = q("vn").hidden = items.length < 2;
     let el;
-    if (it.kind === "image") { el = document.createElement("img"); el.src = src(it); el.alt = it.name; el.className = "vimg"; el.onclick = () => el.classList.toggle("zoom"); }
-    else if (it.kind === "video" && !playsHere(it.path)) { el = document.createElement("button"); el.textContent = "Play"; el.onclick = () => { close(); openPlayer(it.path); }; }
-    else if (it.kind === "video") { el = document.createElement("video"); el.src = src(it); el.controls = true; el.autoplay = true; el.playsInline = true; el.className = "vmedia"; }
-    else if (it.kind === "audio") { el = document.createElement("audio"); el.src = src(it); el.controls = true; el.autoplay = true; }
-    else if (it.kind === "pdf") { el = document.createElement("iframe"); el.src = src(it); el.className = "vpdf"; el.title = it.name; }
-    else {
+
+    if (it.kind === "image") {
+      el = document.createElement("img");
+      el.src = src(it); el.alt = it.name; el.className = "vimg";
+      st.classList.add("photo-zoom");
+
+      let scale = 1, panX = 0, panY = 0;
+      let startX = 0, startY = 0, startPanX = 0, startPanY = 0;
+      let pinchDistance = 0, pinchScale = 1;
+      let lastTap = 0;
+      const pointers = new Map();
+
+      const resetButton = document.createElement("button");
+      resetButton.className = "vzoom-reset";
+      resetButton.type = "button";
+      resetButton.textContent = "Reset zoom";
+      resetButton.hidden = true;
+      resetButton.setAttribute("aria-label", "Reset image zoom");
+      st.appendChild(resetButton);
+
+      const distance = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
+      const updateZoom = () => {
+        el.style.transform = `translate(${panX}px, ${panY}px) scale(${scale})`;
+        el.classList.toggle("zoom", scale > 1.01);
+        resetButton.hidden = scale <= 1.01;
+      };
+      const setScale = value => {
+        scale = Math.max(1, Math.min(5, value));
+        if (scale === 1) { panX = 0; panY = 0; }
+        updateZoom();
+      };
+      const toggleZoom = () => setScale(scale > 1.01 ? 1 : 2.5);
+
+      resetButton.onclick = e => {
+        e.stopPropagation();
+        setScale(1);
+      };
+
+      el.addEventListener("dblclick", e => {
+        e.preventDefault();
+        toggleZoom();
+      });
+
+      el.addEventListener("pointerdown", e => {
+        if (e.pointerType === "mouse" && e.button !== 0) return;
+
+        const now = Date.now();
+        if (e.pointerType !== "mouse" && pointers.size === 0 && now - lastTap < 320) {
+          toggleZoom();
+          lastTap = 0;
+          return;
+        }
+        if (e.pointerType !== "mouse") lastTap = now;
+
+        pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+        startX = e.clientX; startY = e.clientY;
+        startPanX = panX; startPanY = panY;
+
+        if (pointers.size === 2) {
+          const pts = [...pointers.values()];
+          pinchDistance = distance(pts[0], pts[1]);
+          pinchScale = scale;
+        }
+
+        try { el.setPointerCapture(e.pointerId); } catch (_) {}
+      });
+
+      el.addEventListener("pointermove", e => {
+        if (!pointers.has(e.pointerId)) return;
+        pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+
+        if (pointers.size >= 2) {
+          const pts = [...pointers.values()];
+          if (pinchDistance > 0) setScale(pinchScale * distance(pts[0], pts[1]) / pinchDistance);
+        } else if (scale > 1.01) {
+          panX = startPanX + e.clientX - startX;
+          panY = startPanY + e.clientY - startY;
+          updateZoom();
+        }
+      });
+
+      const finishPointer = e => {
+        if (!pointers.has(e.pointerId)) return;
+        const point = pointers.get(e.pointerId);
+        pointers.delete(e.pointerId);
+
+        if (pointers.size === 0 && scale <= 1.01 && e.pointerType !== "mouse") {
+          const dx = point.x - startX;
+          const dy = point.y - startY;
+          if (Math.abs(dx) > 60 && Math.abs(dx) > Math.abs(dy) && items.length > 1) {
+            go(dx < 0 ? 1 : -1);
+          }
+        }
+
+        if (pointers.size < 2) pinchDistance = 0;
+      };
+
+      el.addEventListener("pointerup", finishPointer);
+      el.addEventListener("pointercancel", finishPointer);
+      el.addEventListener("lostpointercapture", finishPointer);
+
+      zoomWheelHandler = e => {
+        e.preventDefault();
+        setScale(scale * (e.deltaY < 0 ? 1.15 : 1 / 1.15));
+      };
+      st.addEventListener("wheel", zoomWheelHandler, { passive: false });
+
+      updateZoom();
+    } else if (it.kind === "video" && !playsHere(it.path)) {
+      el = document.createElement("button"); el.textContent = "Play";
+      el.onclick = () => { close(); openPlayer(it.path); };
+    } else if (it.kind === "video") {
+      el = document.createElement("video"); el.src = src(it); el.controls = true; el.autoplay = true; el.playsInline = true; el.className = "vmedia";
+    } else if (it.kind === "audio") {
+      el = document.createElement("audio"); el.src = src(it); el.controls = true; el.autoplay = true;
+    } else if (it.kind === "pdf") {
+      el = document.createElement("iframe"); el.src = src(it); el.className = "vpdf"; el.title = it.name;
+    } else {
       el = document.createElement("pre"); el.className = "vtext"; el.textContent = "Loading…";
-      fetch(src(it), { credentials: "same-origin" }).then(r => r.ok ? r.text() : Promise.reject()).then(t => { el.textContent = t.length > 500000 ? t.slice(0, 500000) + "\n\n… (cut off; download for the full file)" : t; }).catch(() => { el.textContent = "Couldn't load this file."; });
+      fetch(src(it), { credentials: "same-origin" }).then(r => r.ok ? r.text() : Promise.reject()).then(t => {
+        el.textContent = t.length > 500000 ? t.slice(0, 500000) + "\n\n… (cut off; download for the full file)" : t;
+      }).catch(() => { el.textContent = "Couldn't load this file."; });
     }
+
     el.onerror = () => { st.innerHTML = `<div class="vmsg">Can't show this file here. Use Download.</div>`; };
     st.appendChild(el);
-    const nx = items[(i + 1) % items.length]; if (items.length > 1 && nx.kind === "image") new Image().src = src(nx); // preload the next photo
+
+    const nx = items[(i + 1) % items.length];
+    if (items.length > 1 && nx.kind === "image") new Image().src = src(nx);
+
     const vp = q("vppl"); vp.innerHTML = "";
     if (it.kind === "image") api("/api/people/photo?path=" + encodeURIComponent(it.path)).then(r => {
       if (items[i] !== it || !r.people.length) return;
       vp.innerHTML = r.people.map(p => `<button class="vchip" data-p="${esc(p.id)}" title="Open ${esc(p.name || "this person")}"><img alt="" src="/api/face?key=${encodeURIComponent(p.face)}"><span>${p.name ? esc(p.name) : "Add a name"}</span></button>`).join("");
-      vp.querySelectorAll("[data-p]").forEach(b => b.onclick = ev => { ev.stopPropagation(); close(); state.person = b.dataset.p; state.tab = "people"; viewShell(); });
+      vp.querySelectorAll("[data-p]").forEach(b => b.onclick = ev => {
+        ev.stopPropagation(); close(); state.person = b.dataset.p; state.tab = "people"; viewShell();
+      });
     }).catch(() => {});
   }
+
   const go = d => { i = (i + d + items.length) % items.length; show(); };
   const close = () => { document.removeEventListener("keydown", key); ov.remove(); };
-  const key = e => { if (e.key === "Escape") close(); else if (e.key === "ArrowRight") go(1); else if (e.key === "ArrowLeft") go(-1); };
+  const key = e => {
+    if (e.key === "Escape") close();
+    else if (e.key === "ArrowRight") go(1);
+    else if (e.key === "ArrowLeft") go(-1);
+  };
+
   document.addEventListener("keydown", key);
-  q("vx").onclick = close; q("vp").onclick = () => go(-1); q("vn").onclick = () => go(1);
+  q("vx").onclick = close;
+  q("vp").onclick = () => go(-1);
+  q("vn").onclick = () => go(1);
   q("vd").onclick = () => { location.href = "/api/download?path=" + encodeURIComponent(items[i].path); };
-  let sx = null;
-  ov.addEventListener("touchstart", e => { sx = e.touches[0].clientX; }, { passive: true });
-  ov.addEventListener("touchend", e => { if (sx === null || items.length < 2) return; const dx = e.changedTouches[0].clientX - sx; sx = null; if (Math.abs(dx) > 60) go(dx < 0 ? 1 : -1); });
   ov.addEventListener("click", e => { if (e.target === ov || e.target.id === "vs") close(); });
   show();
 }
-
 function uploadOne(file, folder, onprog) {
   return new Promise((resolve, reject) => {
     const x = new XMLHttpRequest();
