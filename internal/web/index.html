@@ -504,7 +504,7 @@ const I18N = {
     connect: "Connect & security", network: "Network",
     users: "Users", account: "Settings", more: "More",
     language: "Language", automatic: "Automatic (browser)",
-    english: "English", hindi: "Hindi",
+    english: "English",
     changePassword: "Change password",
     currentPassword: "Current password",
     newPassword: "New password (8+ characters)",
@@ -589,98 +589,6 @@ const I18N = {
     uploading: "Uploading",    storageUnavailableTitle: "Your storage drive isn't connected",
     storageUnavailableDescription: "Plug it back in and this page continues by itself. Settings, Connect & security, Network and Health still work meanwhile."
   },
-  hi: {
-    files: "फ़ाइलें", search: "खोजें", people: "लोग",
-    backup: "बैकअप", shares: "साझा लिंक", trash: "कचरा",
-    snapshots: "स्नैपशॉट", health: "स्वास्थ्य",
-    connect: "कनेक्शन और सुरक्षा", network: "नेटवर्क",
-    users: "उपयोगकर्ता", account: "सेटिंग्स", more: "और",
-    language: "भाषा", automatic: "स्वचालित (ब्राउज़र)",
-    english: "अंग्रेज़ी", hindi: "हिंदी",
-    changePassword: "पासवर्ड बदलें",
-    currentPassword: "वर्तमान पासवर्ड",
-    newPassword: "नया पासवर्ड (कम से कम 8 अक्षर)",
-    settingsDescription: "आपका पासवर्ड, NestNAS में सभी की फ़ाइलों का संग्रहण और अपडेट।",
-    settingsDescriptionUser: "आपका पासवर्ड और NestNAS के बारे में जानकारी।",
-    loading: "लोड हो रहा है…",
-    passwordChanged: "पासवर्ड बदल दिया गया",
-    logout: "लॉग आउट",
-    cancel: "रद्द करें",
-    movingStorage: "आपका स्टोरेज नए स्थान पर स्थानांतरित हो रहा है। प्रक्रिया पूरी होने तक फ़ाइलें रुकी रहेंगी।",
-    disconnectedStorage: "आपकी स्टोरेज ड्राइव कनेक्ट नहीं है। इसे फिर से कनेक्ट करें। इस बीच इस कंप्यूटर की डिस्क पर कुछ भी सेव नहीं होगा।",
-    backupIntro: "इस डिवाइस से फ़ोटो, वीडियो और फ़ाइलें अपने स्थानीय नेटवर्क के ज़रिए NAS पर बैकअप करें। NAS पर पहले से मौजूद फ़ाइलें छोड़ दी जाती हैं। कुछ भी ओवरराइट या डिलीट नहीं होता।",
-    deviceName: "इस डिवाइस का नाम",
-    choosePhotos: "फ़ोटो और वीडियो चुनें",
-    chooseFolder: "फ़ोल्डर चुनें…",
-    filesSelected: "फ़ाइलें चुनी गईं",
-    selectionTooLarge: "चुना गया डेटा उपलब्ध स्टोरेज से बड़ा है। एडमिन से सीमा बढ़ाने को कहें या कम फ़ाइलें चुनें।",
-    startBackup: "बैकअप शुरू करें",
-    checkingBackup: "NAS पर पहले से मौजूद फ़ाइलें जाँची जा रही हैं…",
-    stoppingBackup: "मौजूदा फ़ाइल पूरी होने के बाद रुक रहा है…",
-    everythingBackedUp: "सभी फ़ाइलों का बैकअप पहले से मौजूद है।",
-    alreadyOnNas: "फ़ाइलें पहले से NAS पर थीं और छोड़ दी गईं।",
-    stopped: "रोक दिया गया",
-    someProblems: "कुछ समस्याएँ आईं",
-    finished: "पूरा हुआ",
-    newFilesBackedUp: "नई फ़ाइलों का बैकअप हुआ",
-    alreadyThere: "पहले से मौजूद",
-    failed: "विफल",
-    notDoneYet: "अभी बाकी",
-    showFailedFiles: "विफल फ़ाइलें दिखाएँ",
-    retryBackup: "बाकी फ़ाइलें अपलोड करने के लिए फिर से चलाएँ।",
-    checkFilesTab: "अब आप Files टैब में फ़ाइलें देख सकते हैं।",
-    backUpMore: "और बैकअप करें",
-    storageDestination: "स्टोरेज स्थान",
-    photoStoragePath: "फ़ोटो और वीडियो",
-    folderStoragePath: "फ़ोल्डर",
-    sharingIntro: "लिंक वाला कोई भी व्यक्ति बिना लॉग इन किए आपके नेटवर्क या Tailscale से फ़ाइल डाउनलोड कर सकता है। Files टैब से लिंक बनाएँ।",
-    file: "फ़ाइल",
-    expires: "समाप्ति",
-    never: "कभी नहीं",
-    copyLink: "लिंक कॉपी करें",
-    revoke: "रद्द करें",
-    copied: "कॉपी किया गया",
-    noActiveLinks: "कोई सक्रिय लिंक नहीं",
-    shareFromFiles: "Files टैब से फ़ाइल साझा करें। उसका लिंक यहाँ दिखाई देगा।",
-    snapshotIntro: "स्नैपशॉट एक समय पर आपकी सभी फ़ाइलों की स्थिति सुरक्षित रखता है। इससे बदली या हटाई गई फ़ाइलें वापस लाई जा सकती हैं।",
-    takeSnapshot: "स्नैपशॉट लें",
-    snapshotDescription: "केवल नई और बदली हुई फ़ाइलें अतिरिक्त जगह लेती हैं। स्नैपशॉट भी आपके स्टोरेज में गिने जाते हैं।",
-    snapshotName: "नाम (वैकल्पिक), जैसे सफ़ाई से पहले",
-    dailySnapshots: "दैनिक स्नैपशॉट",
-    dailyOn: "चालू: हर व्यक्ति का प्रतिदिन स्वचालित स्नैपशॉट लिया जाता है। नवीनतम रखे जाते हैं:",
-    dailyOff: "बंद: स्नैपशॉट केवल आपके अनुरोध पर लिए जाते हैं।",
-    yourSnapshots: "आपके स्नैपशॉट",
-    daily: "दैनिक",
-    browse: "देखें",
-    delete: "हटाएँ",
-    noSnapshots: "अभी कोई स्नैपशॉट नहीं है",
-    createSnapshotHint: "ऊपर स्नैपशॉट लें या दैनिक स्नैपशॉट चालू करें।",
-    snapshotTaken: "स्नैपशॉट ले लिया गया",
-    deleteSnapshotConfirm: "यह स्नैपशॉट हटाएँ? आपकी मौजूदा फ़ाइलें प्रभावित नहीं होंगी।",
-    restoring: "पुनर्स्थापित हो रहा है",
-    restoreFolder: "यह फ़ोल्डर पुनर्स्थापित करें",
-    restoreEverything: "सब कुछ पुनर्स्थापित करें",
-    close: "बंद करें",
-    alreadyIdentical: "पहले से समान",
-    couldNotRestore: "पुनर्स्थापित नहीं हो सकीं",
-    folderEmpty: "यह फ़ोल्डर खाली था।",
-    up: ".. (ऊपर)",
-    restore: "पुनर्स्थापित करें",
-    storageLocation: "स्टोरेज स्थान",
-    moving: "स्थानांतरण जारी है",
-    filesUsed: "फ़ाइलें",
-    copyingTo: "यहाँ कॉपी हो रहा है:",
-    filesPaused: "प्रक्रिया पूरी होने तक फ़ाइलें रुकी रहेंगी।",
-    moveFailed: "पिछला स्थानांतरण पूरा नहीं हुआ:",
-    nothingChanged: "कुछ भी नहीं बदला गया।",
-    movedFrom: "यहाँ से स्थानांतरित:",
-    oldCopyKept: "पुरानी कॉपी अभी भी मौजूद है। सब कुछ जाँचने के बाद इसे स्वयं हटाएँ।",
-    movingDescription: "स्थानांतरण के दौरान सभी उपयोगकर्ताओं की फ़ाइलें, संस्करण, स्नैपशॉट और खोज डेटा नए फ़ोल्डर में कॉपी और जाँचे जाते हैं। प्रक्रिया पूरी होने तक फ़ाइलें नहीं खुलेंगी।",
-    changeLocation: "स्थान बदलें…",    uploadFailed: "अपलोड विफल हुआ",
-    networkError: "नेटवर्क त्रुटि",
-    uploading: "अपलोड हो रहा है",    storageUnavailableTitle: "आपकी स्टोरेज ड्राइव कनेक्ट नहीं है",
-    storageUnavailableDescription: "ड्राइव फिर से कनेक्ट करें। सेटिंग्स, कनेक्शन और सुरक्षा, नेटवर्क और स्वास्थ्य अभी भी काम करते हैं।"
-  }
 };
 
 const getSavedLanguage = () => {
@@ -690,12 +598,7 @@ const getSavedLanguage = () => {
 
 let languagePreference = getSavedLanguage();
 
-const getLanguage = () => {
-  if (languagePreference !== "auto")
-    return I18N[languagePreference] ? languagePreference : "en";
-  const browserLanguage = (navigator.languages?.[0] || navigator.language || "en").toLowerCase();
-  return browserLanguage.startsWith("hi") ? "hi" : "en";
-};
+const getLanguage = () => "en";
 
 const t = key => (I18N[getLanguage()]?.[key] ?? I18N.en[key] ?? key);
 const $app = document.getElementById("app");
@@ -996,20 +899,6 @@ function viewShell() {
   watchStorage();
   if (location.hash !== "#" + state.tab) history.replaceState(null, "", "#" + state.tab);
   const tabs = TABS.filter(t => !t[2] || state.me.admin);
-feat/27-dashboard-translations
-  $app.innerHTML = `<header class="top"><div class="brand">${NEST}<span>NestNAS</span></div>
-    <nav aria-label="Sections">${tabs.map(tab => `<button class="nv ${PRIMARY.includes(tab[0]) ? "pri" : "sec"} ${state.tab === tab[0] ? "on" : ""}" data-t="${tab[0]}" title="${esc(t(tab[0]))}"><span class="ti">${ico(tab[3])}</span><span class="tl">${esc(t(tab[0]))}</span></button>`).join("")}<button class="nv morebtn ${PRIMARY.includes(state.tab) ? "" : "on"}" id="more"><span class="ti">${ico("more")}</span><span class="tl">${esc(t("more"))}</span></button></nav>
-    <div class="who"><span class="avatar">${esc(state.me.name.slice(0, 1))}</span><span class="nm">${esc(state.me.name)}</span><button class="ib" id="out" title="${esc(t("logout"))}" aria-label="${esc(t("logout"))}">${ico("logout")}</button></div></header>
-    ${state.moving ? `<div class="card" style="border-color:var(--accent);max-width:1040px;margin:16px auto 0;padding:16px 20px">${ico("drive")} ${esc(t("movingStorage"))}</div>` : ""}
-    ${state.storageOk || state.moving ? "" : `<div class="card" style="border-color:var(--bad);color:var(--bad);max-width:1040px;margin:16px auto 0;padding:16px 20px">${ico("drive")} ${esc(t("disconnectedStorage"))}</div>`}
-    <main id="main"></main>`;
-  document.querySelectorAll(".nv[data-t]").forEach(b => b.onclick = () => { state.tab = b.dataset.t; state.person = null; viewShell(); });
-  $("more").onclick = () => sheet(t("more"), tabs.filter(tab => !PRIMARY.includes(tab[0])).map(tab => ({ icon: tab[3], label: t(tab[0]), run: () => { state.tab = tab[0]; state.person = null; viewShell(); } })));
-  $("out").onclick = async () => { await api("/api/logout", { body: {} }); state.me = null; boot(); };
-  if (state.moving) { setTimeout(async () => { try { const st = await fetch("/api/status").then(r => r.json()); if (!st.moving) { state.moving = false; state.storageOk = st.storage_ok !== false; } } catch (e) {} if (state.me) viewShell(); }, 2000); }
-  if ((state.moving || !state.storageOk) && state.tab !== "account" && ["files", "search", "people", "backup", "shares", "trash", "snapshots", "users"].includes(state.tab)) {
-    $("main").innerHTML = `<div class="card" style="max-width:560px;margin:24px auto"><div class="empty" style="padding:30px 0">${NEST}<b>${esc(t("storageUnavailableTitle"))}</b><span>${esc(t("storageUnavailableDescription"))}</span></div></div>`;
-
   $app.innerHTML = `<a class="skip" id="skip" href="#main">Skip to content</a><header class="top"><div class="brand">${NEST}<span>NestNAS</span></div>
     <nav aria-label="Sections">${tabs.map(t => `<button class="nv ${PRIMARY.includes(t[0]) ? "pri" : "sec"} ${state.tab === t[0] ? "on" : ""}" data-t="${t[0]}" title="${t[1]}"><span class="ti">${ico(t[3])}</span><span class="tl">${t[1]}</span></button>`).join("")}<button class="nv morebtn ${PRIMARY.includes(state.tab) ? "" : "on"}" id="more"><span class="ti">${ico("more")}</span><span class="tl">More</span></button></nav>
     <div class="who"><span class="avatar">${esc(state.me.name.slice(0, 1))}</span><span class="nm">${esc(state.me.name)}</span><button class="ib" id="out" title="Log out" aria-label="Log out">${ico("logout")}</button></div></header>
@@ -1845,12 +1734,6 @@ async function tabBackup() {
 /* ---------------- Share links ---------------- */
 async function tabShares() {
   const m = $("main"); const d = await api("/api/shares");
- feat/27-dashboard-translations
-  m.innerHTML = head("03", "Sharing", "Share", "links", t("sharingIntro")) + `
-  <div class="card"><div class="tscroll"><table><thead><tr><th>${esc(t("file"))}</th><th>${esc(t("expires"))}</th><th></th></tr></thead><tbody>${d.shares.map(s => `<tr><td><span class="ttl">${ico("link")}<span>${esc(s.path)}</span></span></td><td class="mute mono small">${s.expires ? new Date(s.expires * 1000).toLocaleString() : t("never")}</td>
-  <td class="actions"><button class="ghost" data-c="${s.token}">${ico("copy")} ${esc(t("copyLink"))}</button><button class="danger" data-d="${s.token}">${esc(t("revoke"))}</button></td></tr>`).join("") || `<tr><td colspan="3"><div class="empty" style="padding:30px 0">${NEST}<b>${esc(t("noActiveLinks"))}</b><span>${esc(t("shareFromFiles"))}</span></div></td></tr>`}</tbody></table></div></div>`;
-  m.querySelectorAll("[data-c]").forEach(b => b.onclick = async () => { const l = location.origin + "/s/" + b.dataset.c; try { await navigator.clipboard.writeText(l); toast(t("copied")); } catch (e) { prompt("Copy:", l); } });
-
   m.innerHTML = head("03", "Sharing", "Share", "links", "Anyone with a link can download that file without logging in, from your network or through Tailscale. Create links from the Files tab.") + `
   <div class="card"><div class="tscroll"><table class="stack"><thead><tr><th>File</th><th>Expires</th><th></th></tr></thead><tbody>${d.shares.map(s => `<tr><td><span class="ttl">${ico("link")}<span>${esc(s.path)}</span></span></td><td class="mute mono small" data-l="Expires">${s.expires ? new Date(s.expires * 1000).toLocaleString() : "never"}</td>
   <td class="actions"><button class="ghost" data-c="${s.token}">${ico("copy")} Copy link</button><button class="danger" data-d="${s.token}">Revoke</button></td></tr>`).join("") || `<tr><td colspan="3"><div class="empty" style="padding:30px 0">${NEST}<b>No active links</b><span>Share a file from the Files tab and it appears here.</span></div></td></tr>`}</tbody></table></div></div>`;
@@ -2106,10 +1989,6 @@ async function tabTrash() {
   const m = $("main"); const d = await api("/api/trash");
   m.innerHTML = head("04", "Storage", "", "Trash", `Deleted items are kept for ${d.days} days and then removed automatically. Items in the trash count toward your storage until it is emptied.`) + `
   <div class="card">${d.items.length ? `<div class="toolbar" style="margin:0 0 6px"><span style="flex:1"></span><button class="danger" id="empty">${ico("trash")} Empty trash</button></div>` : ""}
- feat/27-dashboard-translations
-  <div class="tscroll"><table><thead><tr><th>Name</th><th class="hide-sm">Was in</th><th class="hide-sm">Size</th><th>Deleted</th><th></th></tr></thead><tbody>${d.items.map(i => `<tr><td><span class="ttl"><span class="ft k-${i.dir ? "folder" : "file"}" style="width:36px;height:36px;border-radius:11px">${ico(i.dir ? "folder" : "file")}</span>${esc(i.name)}</span></td>
-  <td class="hide-sm mute mono small">${esc(i.orig.slice(0, i.orig.lastIndexOf("/")) || "/")}</td><td class="hide-sm mute mono small">${fmt(i.size)}</td><td class="mute mono small">${new Date(i.deleted * 1000).toLocaleDateString()}</td>
-  <td class="actions"><button class="ghost" data-r="${esc(i.id)}">${ico("restore")} ${esc(t("restore"))}</button><button class="danger" data-d="${esc(i.id)}">Delete forever</button></td></tr>`).join("") || `<tr><td colspan="5"><div class="empty" style="padding:34px 0">${NEST}<b>The trash is empty</b><span>Deleted items appear here.</span></div></td></tr>`}</tbody></table></div></div>`;
   <div class="tscroll"><table class="stack"><thead><tr><th>Name</th><th class="hide-sm">Was in</th><th class="hide-sm">Size</th><th>Deleted</th><th></th></tr></thead><tbody>${d.items.map(i => `<tr><td><span class="ttl"><span class="ft k-${i.dir ? "folder" : "file"}" style="width:36px;height:36px;border-radius:11px">${ico(i.dir ? "folder" : "file")}</span>${esc(i.name)}</span></td>
   <td class="mute mono small" data-l="Was in">${esc(i.orig.slice(0, i.orig.lastIndexOf("/")) || "/")}</td><td class="mute mono small">${fmt(i.size)}</td><td class="mute mono small" data-l="Deleted">${new Date(i.deleted * 1000).toLocaleDateString()}</td>
   <td class="actions"><button class="ghost" data-r="${esc(i.id)}">${ico("restore")} Restore</button><button class="danger" data-d="${esc(i.id)}">Delete forever</button></td></tr>`).join("") || `<tr><td colspan="5"><div class="empty" style="padding:34px 0">${NEST}<b>The trash is empty</b><span>Deleted items appear here.</span></div></td></tr>`}</tbody></table></div></div>`;
@@ -2390,34 +2269,16 @@ if (themeMQ) {
 
 async function tabAccount() {
   const m = $("main");
- feat/27-dashboard-translations
-  m.innerHTML = head("", "", esc(t("account")), "", esc(state.me.admin ? t("settingsDescription") : t("settingsDescriptionUser"))) + `
-  <div class="card" style="max-width:640px">
-    <label for="language">${esc(t("language"))}</label>
-    <select id="language">
-      <option value="auto">${esc(t("automatic"))}</option>
-      <option value="en">${esc(t("english"))}</option>
-      <option value="hi">${esc(t("hindi"))}</option>
-    </select>
-  </div>
-  <div class="card" style="max-width:640px">${cardHead("key", esc(t("changePassword")))}
-    <label>${esc(t("currentPassword"))}</label><input id="o" type="password" autocomplete="current-password">
-    <label>${esc(t("newPassword"))}</label><input id="n" type="password" autocomplete="new-password">
-    <div class="err" id="e"></div><button id="go">${esc(t("changePassword"))}</button>
-  </div>
-  ${state.me.admin ? `<div class="card" style="max-width:640px" id="stc"><p class="mute">${esc(t("loading"))}</p></div>` : ""}
-  <div class="card" style="max-width:640px" id="about"><p class="mute">${esc(t("loading"))}</p></div>`;
-
-  $("language").value = languagePreference;
-  $("language").onchange = () => {
-    languagePreference = $("language").value;
-    try { localStorage.setItem("nn_language", languagePreference); } catch (e) {}
-    viewShell();
-  };
-
   const curTheme = getTheme();
   const themeBtn = (id, label) => `<button type="button" class="${curTheme === id ? "on" : ""}" data-theme-opt="${id}" aria-pressed="${curTheme === id}">${label}</button>`;
   m.innerHTML = head("", "", "Settings", "", state.me.admin ? "Appearance, your password, where NestNAS keeps everyone's files, and updates." : "Appearance, your password, and about NestNAS.") + `
+  <div class="card" style="max-width:640px">
+    <label for="language">Language</label>
+    <select id="language">
+      <option value="auto">Automatic (browser)</option>
+      <option value="en">English</option>
+    </select>
+  </div>
   <div class="card" style="max-width:640px">${cardHead("sun", "Appearance")}
     <div class="trow" style="border-top:0">
       <div><b>Theme</b><span>Auto follows your device's light or dark setting.</span></div>
@@ -2429,6 +2290,13 @@ async function tabAccount() {
     <div class="err" id="e"></div><button id="go">Change password</button></div>
   ${state.me.admin ? `<div class="card" style="max-width:640px" id="stc"><p class="mute">Loading…</p></div>` : ""}
   <div class="card" style="max-width:640px" id="about"><p class="mute">Loading…</p></div>`;
+  $("language").value = languagePreference === "auto" ? "auto" : "en";
+  $("language").onchange = () => {
+    languagePreference = $("language").value;
+    try { localStorage.setItem("nn_language", languagePreference); } catch (e) {}
+    viewShell();
+  };
+
   document.querySelectorAll("[data-theme-opt]").forEach(b => b.onclick = () => {
     setTheme(b.dataset.themeOpt);
     document.querySelectorAll("[data-theme-opt]").forEach(x => {

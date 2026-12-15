@@ -17,15 +17,14 @@ Everything beyond the [README](../README.md): installing on each system, connect
 
 ## Dashboard language
 
-NestNAS supports English and Hindi in the dashboard.
+The dashboard currently uses English. You can choose **Automatic** (browser) or **English** from the Language setting.
 
 1. Sign in to the NestNAS dashboard.
-2. Open **Account** from the navigation menu.
+2. Open **Settings** from the navigation menu.
 3. Find the **Language** setting.
-4. Choose **Automatic**, **English**, or **Hindi**.
+4. Choose **Automatic** or **English**.
 
-Your language preference is saved in this browser and applied when you open the dashboard again.
-
+Your preference is saved in this browser.
 ## Install
 
 ### One line
