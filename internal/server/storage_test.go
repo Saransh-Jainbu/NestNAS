@@ -3,10 +3,25 @@ package server
 import (
 	"os"
 	"path/filepath"
+	"sync/atomic"
 	"testing"
 
 	"github.com/Saransh-Jainbu/nestnas/internal/config"
 )
+
+// fakePlaces is the drive list tests pretend is mounted; nil means the real list.
+var fakePlaces atomic.Pointer[[]place]
+
+// Every test server's background loops read placesFn, so tests swap the list behind it,
+// never the variable itself (that is a data race under go test -race).
+func init() {
+	placesFn = func() []place {
+		if p := fakePlaces.Load(); p != nil {
+			return *p
+		}
+		return listPlaces()
+	}
+}
 
 // newTestServer sets up a configured server whose storage lives at <mount>/NestNAS.
 func newTestServer(t *testing.T, mount string) *Server {
@@ -23,15 +38,18 @@ func newTestServer(t *testing.T, mount string) *Server {
 		t.Fatal(err)
 	}
 	s := New(st, "test", 0)
-	placesFn = func() []place { return []place{{Path: mount}} }
-	t.Cleanup(func() { placesFn = listPlaces })
+	fakePlaces.Store(&[]place{{Path: mount}})
+	t.Cleanup(func() { fakePlaces.Store(nil) })
 	s.initStorageIdentity(storage)
 	return s
 }
 
 func recheck(s *Server) bool {
+	// the monitor loop reads these under s.mu too
+	s.mu.Lock()
 	s.okAt = s.okAt.AddDate(-1, 0, 0) // expire the marker cache
 	s.relocAt = s.relocAt.AddDate(-1, 0, 0)
+	s.mu.Unlock()
 	return s.storageOK()
 }
 
@@ -65,7 +83,7 @@ func TestReplugAtDifferentPath(t *testing.T) {
 	s := newTestServer(t, mountA)
 	mountB := filepath.Join(root, "DRIVE1") // desktop mounted it somewhere else this time
 	os.Rename(mountA, mountB)
-	placesFn = func() []place { return []place{{Path: mountB}} }
+	fakePlaces.Store(&[]place{{Path: mountB}})
 	if !recheck(s) {
 		t.Fatal("should find the drive at its new location")
 	}
