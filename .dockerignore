@@ -1,0 +1,15 @@
+.git
+.github
+.bin
+.claude
+site
+android
+desktop
+tests
+docs
+assets
+dist
+nestnas
+nestnas.exe
+*.md
+!README.md

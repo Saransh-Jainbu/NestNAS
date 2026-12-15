@@ -31,6 +31,7 @@ On Windows, run the same tests natively in Git Bash: `go vet ./... && go test ./
 ```
 main.go                 command line entry point (it stays at the root for `go install`)
 install.sh, install.ps1 one-line installers (their URLs are published; keep them at the root)
+Dockerfile, docker-compose.yml  the container image (Linux, host networking); .github/workflows/docker.yml builds, tests and publishes it
 pkg/app                 public, stdlib-only API to embed the server (used by desktop/)
 android/                Android app (WebView, QR pairing, pinned NestNAS CA); built in CI
 desktop/                native window (separate Go module, Wails) and its .deb packaging

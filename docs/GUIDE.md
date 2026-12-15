@@ -51,6 +51,36 @@ Get the file for your device from the [latest release](https://github.com/Sarans
 
 Linux builds are fully static and run on any distribution. Phones and tablets don't run NestNAS; they connect to it through the browser or the [Android app](#android-app).
 
+### Docker
+
+For a Linux computer or a Raspberry Pi that already runs Docker. The image works on Intel/AMD, 64-bit ARM and 32-bit ARM, and it runs as a normal user, not root. It uses host networking, so Docker Desktop on Windows and Mac is not supported yet (see [Known limitations](#known-limitations)).
+
+```bash
+curl -fsSLO https://raw.githubusercontent.com/Saransh-Jainbu/nestnas/main/docker-compose.yml
+docker compose up -d
+```
+
+Or without Compose:
+
+```bash
+docker run -d --name nestnas --restart unless-stopped --network host \
+  -v nestnas-config:/config -v nestnas-data:/data ghcr.io/saransh-jainbu/nestnas:latest
+```
+
+**Finish setup.** Setup is only accepted from the computer NestNAS runs on, and a command run inside the container counts as that computer. From a terminal on it:
+
+```bash
+docker compose exec nestnas nestnas setup
+```
+
+It asks for the admin name, a password, the size, and whether to encrypt the files, then prints the recovery key if you turned encryption on. (With `docker run`, use `docker exec -it nestnas nestnas setup`; the `-it` is needed to type a password.) If you have a screen on that computer, you can also open `http://localhost:8080` and use the setup page.
+
+Then open `https://<address of this computer>:8443` from your other devices and follow [Connect a phone](#connect-a-phone).
+
+**Where things are kept.** `/config` holds the settings, certificates and encryption key file. `/data` holds your files; the setup page suggests `/data/NestNAS-Storage`. To keep files on a drive you already have, mount its folder at `/data` and run the container as the owner of that folder (see the comments in `docker-compose.yml`).
+
+**Updating.** Use `docker compose pull && docker compose up -d`. The **Install** button in Settings replaces the program file, which a container does not keep, so it does not work here. The image includes ffmpeg for [Movies](#movies). Tags: `latest`, the exact version (for example `0.12.0`), and `0.12`.
+
 ### Build from source
 
 Go 1.27.5 or newer:
@@ -338,6 +368,7 @@ The key-derivation code is checked against the official RFC test vectors and Ope
 
 - **Early software:** no independent security audit yet, and the encryption format is NestNAS's own.
 - **Mostly tested on Ubuntu Linux and Windows 11.** On Windows the unit tests and the full end-to-end test (with and without encryption) pass, and the program and desktop window were run. Not yet tried there: autostart (Task Scheduler), the installer script, updating in place, and mapping the network drive in File Explorer. On macOS the unit tests and the full end-to-end test (with and without encryption) pass, including on an Apple silicon Mac, but everyday use (smart search and people, the installer, autostart, updating in place, external drives and the Finder network drive) hasn't been checked. The Raspberry Pi builds are published but haven't been run on real hardware; the same goes for Tailscale and iPhone and Mac clients, apart from movie playback in Safari on one Mac or iPad.
+- **Docker:** Linux hosts only, with host networking. Without it the certificate is issued for the container's address, not the computer's, and the Connect & security page lists the container's addresses, so Docker Desktop (Windows, Mac) is not supported yet. The image is built and checked in CI (start, setup from inside the container, restart); it has not been run on a Raspberry Pi or a NAS appliance.
 - **Not a backup of the drive:** versions and snapshots live on the same drive. Keep a second copy of anything irreplaceable.
 - **Encryption** protects a stolen or unplugged drive and your Wi-Fi traffic, not an unlocked NAS with malware on it. Lose both the passphrase and the recovery key and the files are gone by design.
 - **Photos:** search and people read JPEG, PNG and GIF (not HEIC or WebP yet).

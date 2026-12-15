@@ -1,0 +1,21 @@
+# NestNAS with Docker Compose. Start it with:  docker compose up -d
+# Then finish setup (see "Docker" in docs/GUIDE.md):
+#   docker compose exec nestnas nestnas setup
+services:
+  nestnas:
+    image: ghcr.io/saransh-jainbu/nestnas:latest
+    container_name: nestnas
+    restart: unless-stopped
+    # Host networking lets phones and computers on your network reach NestNAS, and lets it show
+    # the real network addresses. It works on Linux (including Raspberry Pi) only.
+    network_mode: host
+    volumes:
+      - nestnas-config:/config   # settings, certificates
+      - nestnas-data:/data       # your files
+      # To keep files on a drive you already have, replace the line above with its folder, for example
+      #   - /mnt/nas:/data
+      # and add this line under "restart:", using the owner of that folder (run: id -u && id -g)
+      #   user: "1000:1000"
+volumes:
+  nestnas-config:
+  nestnas-data:

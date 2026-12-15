@@ -55,6 +55,7 @@ func Serve(args []string, version string) {
 	fmt.Println("\n  NestNAS is running!")
 	if !in.Configured() {
 		fmt.Println("  First time? Open the link below to finish setup.")
+		fmt.Println("  No screen on this computer, or running in Docker? Run: nestnas setup")
 	}
 	fmt.Printf("\n  On this laptop:                  http://localhost:%d\n", *port)
 	if in.TLSPort > 0 {
