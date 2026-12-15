@@ -3,6 +3,7 @@
 Everything beyond the [README](../README.md): installing on each system, connecting devices, the network drive, external drives, smart search, security and known limitations.
 
 - [Install](#install)
+- [macOS](#macos)
 - [Connect a phone](#connect-a-phone)
 - [Network drive (WebDAV)](#network-drive-webdav)
 - [External drives](#external-drives)
@@ -89,6 +90,82 @@ nestnas service uninstall    # removes autostart only; files and settings stay
 ```
 
 It runs as your normal user, no root needed: a systemd user unit (Linux), a LaunchAgent (macOS) or Task Scheduler (Windows). On a laptop, closing the lid suspends it and takes the NAS offline; `service install` prints the setting that prevents that.
+
+## macOS
+
+A tour of the dashboard on a Mac, with screenshots. It was tested on a MacBook Air (Apple M4) with macOS 26.6.2 and Safari 26.6.2, using a build from source (`nestnas 0.1.0-dev (go1.27.5, darwin/arm64)`, commit `9d4dc07`) started with `./nestnas serve`. The dashboard has changed a little since then, so your screen may differ in small ways. The full report is in [issue #70](https://github.com/Saransh-Jainbu/NestNAS/issues/70). The pictures use test files and a throwaway drive.
+
+Install as described [above](#install). The Apple silicon file is `nestnas-macos-arm64`. Then open `http://localhost:8080` in Safari on the same Mac.
+
+**Set up.** Choose a username, a password, how much space NestNAS may use and where files live.
+
+![Set up NestNAS](../assets/screenshots/macos/setup.png)
+
+**Sign in.**
+
+![Sign in](../assets/screenshots/macos/signin.png)
+
+**Files.** Drag files in or press **Upload**. You can rename, move, delete (to the Trash) and open images, PDFs, text and `.mov` videos in the viewer. The viewer does not show HEIC photos from an iPhone yet; they can still be uploaded, backed up and downloaded.
+
+![Files in gallery view](../assets/screenshots/macos/files.png)
+
+A video in the viewer:
+
+![A video in the viewer](../assets/screenshots/macos/video.png)
+
+**Large files.** A 1.1 GB file uploads in one go and is stored byte for byte.
+
+![A 1.1 GB file in the list](../assets/screenshots/macos/upload-large.png)
+
+**Search.** Finds files by name and, with smart search on, photos by what is in them.
+
+![Search](../assets/screenshots/macos/search.png)
+
+**Trash.** Deleted items can be restored.
+
+![Trash](../assets/screenshots/macos/trash.png)
+
+**Share links.** A link downloads one file without signing in. After **Revoke** the link stops working.
+
+![Share links](../assets/screenshots/macos/share-links.png)
+
+**Snapshots.** Take one, delete a file, then browse the snapshot and restore it.
+
+![Snapshots](../assets/screenshots/macos/snapshots.png)
+
+**Backup.** Copy a folder from the Mac. Running it again skips files that are already there.
+
+![Backup](../assets/screenshots/macos/backup.png)
+
+**Users.** Each person has a private folder and a storage limit. A person who is not an admin sees only their own files and none of the admin tabs.
+
+![Users](../assets/screenshots/macos/users.png)
+![A normal user's Files page](../assets/screenshots/macos/guest.png)
+
+**Health.** macOS gives fewer readings than Linux or Windows: the drive temperature shows "Not reported", drive health (SMART) shows "Not available", and the processor and memory readings show zero.
+
+![Health](../assets/screenshots/macos/health.png)
+
+**Connect & security.** The addresses, QR codes and certificate downloads. The QR codes and addresses are covered in these pictures.
+
+![Connect & security](../assets/screenshots/macos/connect.png)
+![Addresses, certificate and network drive](../assets/screenshots/macos/connect-2.png)
+![Network drive, Tailscale and encryption](../assets/screenshots/macos/connect-3.png)
+
+**Network.** Your connection, the router and the devices found. Addresses are covered in the picture.
+
+![Network](../assets/screenshots/macos/network.png)
+
+**Settings.**
+
+![Settings](../assets/screenshots/macos/settings.png)
+![Settings: updates and password](../assets/screenshots/macos/settings-2.png)
+
+**Encryption.** Turning it on encrypts the stored files in the background. After a restart, with "Open files without asking after a restart" turned off, the dashboard shows that files are locked until you enter the passphrase. Turning it off decrypts everything again.
+
+![Files are locked](../assets/screenshots/macos/encryption-locked.png)
+
+**Not tested on the Mac:** autostart (`nestnas service install`), the installer script, updating in place, the Finder network drive, pairing a phone, the Android app, People (face recognition), external drives, Tailscale and the trusted address with DuckDNS.
 
 ## Connect a phone
 
