@@ -48,7 +48,11 @@ jobs:
             sleep 3
           done
           docker exec nestnas wget -q -O- http://127.0.0.1:8080/api/status | grep -q '"setup_needed":false'
-          docker exec nestnas ls /data/NestNAS-Storage/users/admin
+          docker exec nestnas test -f /data/NestNAS-Storage/.nestnas-id
+          # the admin created before the restart can still sign in
+          docker exec nestnas wget -q -O- --header 'Content-Type: application/json' \
+            --post-data '{"username":"admin","password":"correct horse"}' \
+            http://127.0.0.1:8080/api/login | grep -q '"ok":true'
       - if: failure()
         run: docker logs nestnas
   publish:
