@@ -37,6 +37,41 @@ echo "=== mode: encryption $([ "$ENC" = 1 ] && echo ON || echo off) ==="
 fail=0; ok(){ echo "PASS $1"; }; bad(){ echo "FAIL $1 ($2)"; fail=1; }
 chk(){ [ "$2" = "$3" ] && ok "$1" || bad "$1" "got $2 want $3"; }
 code(){ curl -s -o /dev/null -w '%{http_code}' "$@"; }
+
+# Help command
+help_output=$("$BIN" help 2>&1)
+help_status=$?
+chk "help exits successfully" "$help_status" 0
+chk "help usage" "$(printf '%s\n' "$help_output" | grep -c '^Usage:')" 1
+chk "help commands section" "$(printf '%s\n' "$help_output" | grep -c '^Commands:')" 1
+chk "help serve description" "$(printf '%s\n' "$help_output" | grep -c 'Start the NestNAS server')" 1
+chk "help version description" "$(printf '%s\n' "$help_output" | grep -c 'Show the NestNAS version')" 1
+
+# --help alias
+long_help_output=$("$BIN" --help 2>&1)
+long_help_status=$?
+chk "--help exits successfully" "$long_help_status" 0
+chk "--help usage" "$(printf '%s\n' "$long_help_output" | grep -c '^Usage:')" 1
+
+# -h alias
+short_help_output=$("$BIN" -h 2>&1)
+short_help_status=$?
+chk "-h exits successfully" "$short_help_status" 0
+chk "-h usage" "$(printf '%s\n' "$short_help_output" | grep -c '^Usage:')" 1
+
+# Serve-specific help
+serve_help_output=$("$BIN" serve -h 2>&1)
+serve_help_status=$?
+chk "serve -h exits successfully" "$serve_help_status" 0
+chk "serve -h shows server options" "$(printf '%s\n' "$serve_help_output" | grep -c 'Usage of serve')" 1
+chk "serve -h shows port option" "$(printf '%s\n' "$serve_help_output" | grep -c '\-port')" 1
+
+# Unknown command
+unknown_output=$("$BIN" unknown-command 2>&1)
+unknown_status=$?
+chk "unknown command exits with code 2" "$unknown_status" 2
+chk "unknown command displays usage" "$(printf '%s\n' "$unknown_output" | grep -ci 'usage: nestnas')" 1
+
 C="curl -s -b $J -c $J"
 
 chk "version: shows the Go version and the platform" "$("$BIN" version | grep -cE '^nestnas .+ \(go[0-9.]+.*, [a-z0-9]+/[a-z0-9]+\)$')" 1
