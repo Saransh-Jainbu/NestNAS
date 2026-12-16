@@ -498,7 +498,7 @@ main>*{animation:none}
 "use strict";
 const $app = document.getElementById("app");
 const esc = s => String(s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
-const fmt = n => { if (n < 1024) return n + " B"; const u = ["KB","MB","GB","TB"]; let i = -1; do { n /= 1024; i++; } while (n >= 1024 && i < 3); return n.toFixed(n < 10 ? 1 : 0) + " " + u[i]; };
+const fmt = n => { if (n < 1024 && Math.round(n) < 1024) return Math.round(n) + " B"; const u = ["KB","MB","GB","TB"]; let i = -1; do { n /= 1024; i++; } while (n >= 1024 && i < 3); return n.toFixed(n < 10 ? 1 : 0) + " " + u[i]; };
 const GB = 1073741824;
 const state = { me: null, tab: "files", path: "", sys: null, storageOk: true, lockedShown: false, person: null, showHidden: false, sel: new Set(), selPath: null, group: (() => { try { return localStorage.getItem("nn_group") !== "0"; } catch (e) { return true; } })(), encrypted: false, tls: false, view: (() => { try { return localStorage.getItem("nn_view") || "list"; } catch (e) { return "list"; } })() };
 
