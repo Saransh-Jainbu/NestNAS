@@ -126,6 +126,9 @@ func ifaceKind(name string) string {
 				return "wifi"
 			}
 		}
+		if runtime.GOOS == "darwin" && macWifiDevices()[name] {
+			return "wifi" // on a Mac every card is en<N>; only macOS knows which one is Wi-Fi
+		}
 		return "ethernet"
 	case strings.HasPrefix(n, "tun") || strings.HasPrefix(n, "wg") || strings.HasPrefix(n, "utun") || strings.HasPrefix(n, "ppp"):
 		return "vpn"
@@ -136,6 +139,43 @@ func ifaceKind(name string) string {
 		}
 	}
 	return "other"
+}
+
+// macWifi caches which devices macOS calls Wi-Fi, so the command is not run on every request.
+var macWifi struct {
+	mu   sync.Mutex
+	at   time.Time
+	devs map[string]bool
+}
+
+// macWifiDevices returns the devices (en0, ...) that macOS lists as Wi-Fi hardware ports.
+func macWifiDevices() map[string]bool {
+	macWifi.mu.Lock()
+	defer macWifi.mu.Unlock()
+	if macWifi.devs != nil && time.Since(macWifi.at) < time.Minute {
+		return macWifi.devs
+	}
+	out, _ := run(3*time.Second, "networksetup", "-listallhardwareports")
+	macWifi.devs, macWifi.at = parseWifiPorts(out), time.Now()
+	return macWifi.devs
+}
+
+// parseWifiPorts reads the output of "networksetup -listallhardwareports" and returns the
+// devices of the ports named Wi-Fi (AirPort on old macOS versions).
+func parseWifiPorts(out string) map[string]bool {
+	devs := map[string]bool{}
+	wifi := false
+	for _, l := range strings.Split(out, "\n") {
+		l = strings.TrimSpace(l)
+		if v, ok := strings.CutPrefix(l, "Hardware Port:"); ok {
+			v = strings.TrimSpace(v)
+			wifi = strings.EqualFold(v, "Wi-Fi") || strings.EqualFold(v, "AirPort")
+		} else if v, ok := strings.CutPrefix(l, "Device:"); ok && wifi {
+			devs[strings.TrimSpace(v)] = true
+			wifi = false
+		}
+	}
+	return devs
 }
 
 var tailnet = mustCIDR("100.64.0.0/10")
