@@ -56,6 +56,7 @@ export default function Download() {
           <p className="hint top">Picks the right file, checks its checksum and starts NestNAS with the computer.</p>
           <div className="cmd-row"><span>macOS, Linux, Raspberry Pi</span><CopyCommand command={INSTALL_UNIX} /></div>
           <div className="cmd-row"><span>Windows (PowerShell)</span><CopyCommand command={INSTALL_WIN} prompt=">" /></div>
+          <p className="hint">Running Docker on Linux or a Raspberry Pi? <a href={`${GUIDE}#docker`}>Use the Docker image</a>.</p>
         </div>
       </section>
 

@@ -36,7 +36,7 @@ pkg/app                 public, stdlib-only API to embed the server (used by des
 android/                Android app (WebView, QR pairing, pinned NestNAS CA); built in CI
 desktop/                native window (separate Go module, Wails) and its .deb packaging
 internal/
-  cli/                  the commands: serve, service, user reset-password, restart after an update
+  cli/                  the commands: serve, setup (finish first setup in a terminal), service, user reset-password, restart after an update
   server/               HTTP API and dashboard hosting (one package, files grouped by prefix):
     server.go             Server struct, routes, middleware, JSON helpers
     auth.go               sessions, setup, login, /api/me, password

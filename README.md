@@ -54,15 +54,15 @@ curl -fsSL https://raw.githubusercontent.com/Saransh-Jainbu/nestnas/main/install
 irm https://raw.githubusercontent.com/Saransh-Jainbu/nestnas/main/install.ps1 | iex           # Windows
 ```
 
-Then open **http://localhost:8080**. A two-minute setup asks for an admin name and password, how much space to share, where to keep files, and whether to encrypt them.
+Then open **http://localhost:8080**. A two-minute setup asks for an admin name and password, how much space to share, where to keep files, and whether to encrypt them. On a computer with no screen, run `nestnas setup` in a terminal instead.
 
-Prefer a download? Get the file for your device from the [latest release](https://github.com/Saransh-Jainbu/nestnas/releases/latest): Windows, Mac (Apple silicon and Intel), Linux, Raspberry Pi, a Linux desktop app, and the [Android app](https://github.com/Saransh-Jainbu/NestNAS/releases/latest/download/NestNAS-android.apk). The [website](https://nestnas.vercel.app/download) has a direct link for each. See the [guide](docs/GUIDE.md#install) for which file to pick. On Linux you can also run it with [Docker](docs/GUIDE.md#docker).
+Prefer a download? Get the file for your device from the [latest release](https://github.com/Saransh-Jainbu/nestnas/releases/latest): Windows, Mac (Apple silicon and Intel), Linux, Raspberry Pi, a Linux desktop app, and the [Android app](https://github.com/Saransh-Jainbu/NestNAS/releases/latest/download/NestNAS-android.apk). The [website](https://nestnas.vercel.app/download) has a direct link for each. See the [guide](docs/GUIDE.md#install) for which file to pick. On Linux and Raspberry Pi you can also run it with [Docker](docs/GUIDE.md#docker): `docker run -d --name nestnas --network host -v nestnas-config:/config -v nestnas-data:/data ghcr.io/saransh-jainbu/nestnas:latest`.
 
 **On your phone:** scan the QR codes in **Connect & security**, then *Add to Home Screen*. On Android you can install the [app](https://github.com/Saransh-Jainbu/NestNAS/releases/latest/download/NestNAS-android.apk) instead. With a free DuckDNS name there's no certificate to install. [Step-by-step](docs/GUIDE.md#connect-a-phone).
 
 ## FAQ
 
-**What do I need?** Any laptop, PC or Raspberry Pi, running Windows, macOS or Linux. NestNAS is a single program that installs with one line. It's tested on Ubuntu Linux and Windows 11. The automated tests also pass on macOS, but everyday use on a Mac hasn't been checked yet, and the Raspberry Pi builds haven't been tried on real hardware.
+**What do I need?** Any laptop, PC or Raspberry Pi, running Windows, macOS or Linux. NestNAS is a single program that installs with one line. It's tested on Ubuntu Linux and Windows 11. On a Mac, the automated tests pass and the dashboard has been toured on an Apple silicon MacBook, but autostart, the installer and updates there haven't been tried. The Raspberry Pi builds and the Docker image haven't been tried on real hardware.
 
 **Do my photos leave my house?** No. Photo search and face recognition run on your computer. The only download is the optional AI model, once.
 

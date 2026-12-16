@@ -34,6 +34,8 @@ Then finish setup on that same computer at `http://localhost:8080`. For safety, 
 ssh -L 8080:localhost:8080 you@the-nas-computer
 ```
 
+Or skip the browser: run `nestnas setup` in a terminal on that computer. It asks the same questions and finishes setup there.
+
 ### Download
 
 Get the file for your device from the [latest release](https://github.com/Saransh-Jainbu/nestnas/releases/latest), then run `nestnas service install`.
