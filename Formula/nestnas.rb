@@ -42,6 +42,6 @@ class Nestnas < Formula
   end
 
   test do
-    assert_match "nestnas #{version} (", shell_output("#{bin}/nestnas version")
+    assert_match "nestnas v#{version} (", shell_output("#{bin}/nestnas version")
   end
 end
