@@ -26,6 +26,22 @@ for t in windows/amd64 darwin/amd64 linux/arm64; do GOOS=${t%/*} GOARCH=${t#*/} 
 
 On Windows, run the same tests natively in Git Bash: `go vet ./... && go test ./...`, then `go build -o nestnas.exe . && ./scripts/smoke.sh ./nestnas.exe` (and again with `SMOKE_ENCRYPT=1`). `smoke.sh` detects Git Bash and handles the differences (paths, Schannel curl, ACLs instead of mode bits). CI runs this on `windows-latest`.
 
+## Workflow: fork, branch, pull request
+
+Everyone except the maintainer works from a fork. Never push to `Saransh-Jainbu/NestNAS` directly, and never to its `main`.
+
+```bash
+gh repo fork Saransh-Jainbu/NestNAS --clone && cd NestNAS    # or fork on github.com and clone your fork
+git remote add upstream https://github.com/Saransh-Jainbu/NestNAS.git   # `gh repo fork` already adds it as `upstream`
+git fetch upstream && git switch -c fix/123-short-name upstream/main      # a new branch from the latest main
+```
+
+1. **Get the issue first.** Comment on it and wait to be assigned (see [CONTRIBUTING.md](.github/CONTRIBUTING.md#pull-requests)). One assigned issue at a time. An AI agent works on an issue its human has been assigned; it does not pick one up on its own.
+2. **One branch per issue**, named `feat/<issue>-name` or `fix/<issue>-name`. Keep it up to date with `git fetch upstream && git rebase upstream/main`, or merge `upstream/main` if the branch is shared.
+3. **Check before you push:** `make lint && make test && make smoke` (and the cross-compiles under Commands).
+4. **Push to your fork and open the pull request against `Saransh-Jainbu/NestNAS` `main`.** Write `Fixes #<issue>`, fill in `.github/pull_request_template.md` honestly (what you could and could not test, a screenshot for UI changes), and state AI assistance in its AI-use section.
+5. **Review:** answer comments with new commits on the same branch. Don't open a second PR for the same issue. The maintainer squash-merges, and the branch can then be deleted.
+
 ## Layout
 
 ```
