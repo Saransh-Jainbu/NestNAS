@@ -382,9 +382,9 @@ The key-derivation code is checked against the official RFC test vectors and Ope
 
 **A folder.** Open the folder in **Files**, select **Share**, pick the other person's NestNAS username, and choose **View only** or **Can edit** (upload, create folders, rename and delete). Cancel or Escape closes the dialog without sharing anything.
 
-**A single file.** Open the file's **Share** menu and choose **Share with person**. A shared file is always view-only: the other person can open and download it, not change it. It does not appear in the WebDAV drive.
+**A single file.** Open the file's **Share** menu and choose **Share with person**. A shared file is always view-only: the other person can open and download it, not change it. In the WebDAV drive it is a read-only file inside **Shared with me**, named like **note (alice).txt**.
 
-**The other person has to accept.** They get a notification under the bell at the top of the sidebar and choose **Accept** or **Reject**. Until they accept, they can't see anything. After they accept, it appears in their Files list under **Shared with you** and opens in place. Shared folders also appear in the WebDAV drive. If that WebDAV name is already taken, NestNAS adds a number.
+**The other person has to accept.** They get a notification under the bell at the top of the sidebar and choose **Accept** or **Reject**. Until they accept, they can't see anything. After they accept, it appears in their Files list under **Shared with you** and opens in place. Shared folders and files also appear in the WebDAV drive. If that WebDAV name is already taken, NestNAS adds a number.
 
 The folder or file stays in the owner's storage. New files and versions count
 against the owner's allowance, regardless of who writes them. WebDAV moves

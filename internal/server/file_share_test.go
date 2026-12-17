@@ -106,8 +106,52 @@ func TestFileShareWithUser(t *testing.T) {
 	if _, err := os.Stat(filepath.Join(root, "docs", "note.txt")); err != nil {
 		t.Fatal("owner's file changed")
 	}
-	if got := incomingAliases(s.st.FolderShares("bob"), "bob"); len(got) != 0 {
-		t.Fatalf("a file share must not appear as a WebDAV folder: %v", got)
+	// In the network drive it is a plain read-only file inside "Shared with me", named so the extension survives.
+	if got := incomingAliases(s.st.FolderShares("bob"), "bob"); len(got) != 1 || got["note (admin).txt"] != grant.ID {
+		t.Fatalf("unexpected WebDAV alias: %v", got)
+	}
+	dav := func(method, target string, hdr map[string]string) (int, string) {
+		req, _ := http.NewRequest(method, srv.URL+"/dav"+target, strings.NewReader("overwrite"))
+		req.SetBasicAuth("bob", "bobpass123")
+		for k, v := range hdr {
+			req.Header.Set(k, v)
+		}
+		resp, err := http.DefaultClient.Do(req)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer resp.Body.Close()
+		b, _ := io.ReadAll(resp.Body)
+		return resp.StatusCode, string(b)
+	}
+	if code, body := dav("PROPFIND", "/Shared%20with%20me/", map[string]string{"Depth": "1"}); code != 207 ||
+		!strings.Contains(body, "note (admin).txt") || !strings.Contains(body, "<D:getcontentlength>11</D:getcontentlength>") || strings.Contains(body, "other.txt") || strings.Contains(body, "%x") {
+		t.Fatalf("collection listing: %d %s", code, body)
+	}
+	if code, body := dav("PROPFIND", "/Shared%20with%20me/note%20%28admin%29.txt", map[string]string{"Depth": "0"}); code != 207 || !strings.Contains(body, "<D:resourcetype/>") {
+		t.Fatalf("file props: %d %s", code, body)
+	}
+	if code, body := dav("GET", "/Shared%20with%20me/note%20%28admin%29.txt", nil); code != 200 || body != "secret note" {
+		t.Fatalf("webdav download: %d %q", code, body)
+	}
+	for _, method := range []string{"PUT", "DELETE", "MKCOL", "PROPPATCH", "LOCK"} {
+		if code, _ := dav(method, "/Shared%20with%20me/note%20%28admin%29.txt", nil); code != 403 {
+			t.Fatalf("%s on a shared file over WebDAV: %d", method, code)
+		}
+	}
+	for _, method := range []string{"MOVE", "COPY"} {
+		if code, _ := dav(method, "/Shared%20with%20me/note%20%28admin%29.txt", map[string]string{"Destination": srv.URL + "/dav/Shared%20with%20me/x.txt"}); code != 403 {
+			t.Fatalf("%s a shared file over WebDAV: %d", method, code)
+		}
+	}
+	if code, _ := dav("GET", "/Shared%20with%20me/note%20%28admin%29.txt/x", nil); code != 404 && code != 403 {
+		t.Fatalf("path below a shared file: %d", code)
+	}
+	if code, _ := dav("MOVE", "/mine.txt", map[string]string{"Destination": srv.URL + "/dav/Shared%20with%20me/x.txt"}); code == 201 || code == 204 {
+		t.Fatalf("moved something into the share collection: %d", code)
+	}
+	if b, _ := os.ReadFile(filepath.Join(root, "docs", "note.txt")); string(b) != "secret note" {
+		t.Fatal("the owner's file changed through WebDAV")
 	}
 	// The same file cannot be offered to the same user twice.
 	if code, _ := do(admin, "POST", "/api/folder-shares", `{"recipient":"bob","path":"docs/note.txt"}`); code != 409 {

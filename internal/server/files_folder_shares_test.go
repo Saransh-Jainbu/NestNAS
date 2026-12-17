@@ -61,6 +61,14 @@ func TestIncomingAliases(t *testing.T) {
 	if len(aliases) != 2 || aliases["photos (alice)"] != "one" || aliases["photos (alice) (2)"] != "two" {
 		t.Fatalf("unexpected aliases: %v", aliases)
 	}
+	files := incomingAliases([]config.FolderShare{
+		{ID: "a", Owner: "alice", Recipient: "bob", Path: "docs/report.final.pdf", File: true, Accepted: true},
+		{ID: "b", Owner: "alice", Recipient: "bob", Path: "other/report.final.pdf", File: true, Accepted: true},
+		{ID: "c", Owner: "alice", Recipient: "bob", Path: "README", File: true, Accepted: true},
+	}, "bob")
+	if len(files) != 3 || files["report.final (alice).pdf"] != "a" || files["report.final (alice) (2).pdf"] != "b" || files["README (alice)"] != "c" {
+		t.Fatalf("unexpected file aliases: %v", files)
+	}
 }
 
 func TestPersonalCollectionWins(t *testing.T) {

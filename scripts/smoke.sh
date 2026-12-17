@@ -154,7 +154,9 @@ curl -s -o /dev/null -b "$BJ" -X POST -d '{"id":"'"$FG"'","accept":true}' "$B/ap
 chk "file share: recipient downloads it" "$(code -b "$BJ" "$FSF&action=download")" 200
 chk "file share: cannot list it as a folder" "$(code -b "$BJ" "$FSF&action=list")" 403
 chk "file share: cannot delete it" "$(code -b "$BJ" -X POST "$FSF&action=delete")" 403
-chk "file share: not in WebDAV" "$(curl -s -u bob:bobpass123 -X PROPFIND -H 'Depth: 1' "$B/dav/Shared%20with%20me/" | grep -c 'f.txt')" 0
+chk "file share: listed in WebDAV as a file" "$(curl -s -u bob:bobpass123 -X PROPFIND -H 'Depth: 1' "$B/dav/Shared%20with%20me/" | grep -c 'f (admin).txt')" 1
+chk "file share: WebDAV download" "$(code -u bob:bobpass123 "$B/dav/Shared%20with%20me/f%20%28admin%29.txt")" 200
+chk "file share: WebDAV is read-only" "$(code -u bob:bobpass123 -X DELETE "$B/dav/Shared%20with%20me/f%20%28admin%29.txt")" 403
 chk "file share: revoke" "$(code -b "$J" -X POST -d '{"id":"'"$FG"'"}' "$B/api/folder-shares/revoke")" 200
 chk "file share: revoked gives no access" "$(code -b "$BJ" "$FSF&action=download")" 404
 # Reusing a path must not transfer access to the replacement folder.

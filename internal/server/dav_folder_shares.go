@@ -9,6 +9,7 @@ import (
 	"os"
 	"path"
 	"strings"
+	"time"
 
 	"github.com/Saransh-Jainbu/nestnas/internal/config"
 )
@@ -37,13 +38,19 @@ func incomingAliases(shares []config.FolderShare, user string) map[string]string
 	aliases := make(map[string]string)
 	used := make(map[string]bool)
 	for _, sh := range shares {
-		if sh.Recipient != user || !sh.Accepted || sh.File {
+		if sh.Recipient != user || !sh.Accepted {
 			continue
 		}
-		base := path.Base(sh.Path) + " (" + sh.Owner + ")"
-		name := base
+		// "photos (alice)" for a folder, "note (alice).txt" for a file so the extension survives.
+		stem, ext := path.Base(sh.Path), ""
+		if sh.File {
+			ext = path.Ext(stem)
+			stem = strings.TrimSuffix(stem, ext)
+		}
+		base := stem + " (" + sh.Owner + ")"
+		name := base + ext
 		for i := 2; used[strings.ToLower(name)]; i++ {
-			name = fmt.Sprintf("%s (%d)", base, i)
+			name = fmt.Sprintf("%s (%d)%s", base, i, ext)
 		}
 		used[strings.ToLower(name)] = true
 		aliases[name] = sh.ID
@@ -91,7 +98,13 @@ func (s *Server) davFolderShares(w http.ResponseWriter, r *http.Request, user co
 			fmt.Fprint(w, `<?xml version="1.0" encoding="utf-8"?><D:multistatus xmlns:D="DAV:">`)
 			davVirtualProps(w, collection, path.Base(collection))
 			if r.Header.Get("Depth") != "0" {
-				for name := range aliases {
+				for name, id := range aliases {
+					if share, _, ownerRoot, ok := s.incomingFolderShare(user.Name, id); ok && share.File {
+						if abs, ok := davPath(ownerRoot, "/"+share.Path); ok {
+							s.davFileAliasProps(w, collection+"/"+name, name, abs)
+						}
+						continue
+					}
 					davVirtualProps(w, collection+"/"+name, name)
 				}
 			}
@@ -108,6 +121,10 @@ func (s *Server) davFolderShares(w http.ResponseWriter, r *http.Request, user co
 	share, owner, ownerRoot, ok := s.incomingFolderShare(user.Name, aliases[name])
 	if !ok {
 		http.NotFound(w, r)
+		return true
+	}
+	if share.File {
+		s.davSharedFile(w, r, ownerRoot, share, subpath, collection+"/"+name, name)
 		return true
 	}
 	target, ok := shareTarget(ownerRoot, share, subpath)
@@ -153,4 +170,46 @@ func (s *Server) davFolderShares(w http.ResponseWriter, r *http.Request, user co
 	}
 	handler(w, r, owner, ownerRoot, target)
 	return true
+}
+
+// davFileAliasProps writes the properties of one shared file, named by its alias in the collection.
+func (s *Server) davFileAliasProps(w io.Writer, href, label, abs string) {
+	fi, err := os.Stat(abs)
+	if err != nil || !fi.Mode().IsRegular() {
+		return
+	}
+	size := s.plainSize(abs, fi)
+	fmt.Fprintf(w, `<D:response><D:href>%s</D:href><D:propstat><D:prop><D:displayname>%s</D:displayname>`, xmlText(hrefFor(href, false)), xmlText(label))
+	fmt.Fprintf(w, `<D:getlastmodified>%s</D:getlastmodified><D:creationdate>%s</D:creationdate>`, fi.ModTime().UTC().Format(http.TimeFormat), fi.ModTime().UTC().Format(time.RFC3339))
+	fmt.Fprintf(w, `<D:resourcetype/><D:getcontentlength>%d</D:getcontentlength><D:getcontenttype>%s</D:getcontenttype><D:getetag>"%x-%x"</D:getetag>`, size, xmlText(contentType(label)), fi.ModTime().UnixNano(), size)
+	fmt.Fprint(w, `</D:prop><D:status>HTTP/1.1 200 OK</D:status></D:propstat></D:response>`)
+}
+
+// davSharedFile answers a request for a file shared with this user: look and download only.
+func (s *Server) davSharedFile(w http.ResponseWriter, r *http.Request, ownerRoot string, share config.FolderShare, subpath, href, label string) {
+	if strings.Trim(subpath, "/") != "" {
+		http.NotFound(w, r)
+		return
+	}
+	abs, ok := davPath(ownerRoot, "/"+share.Path)
+	if !ok {
+		http.NotFound(w, r)
+		return
+	}
+	switch r.Method {
+	case http.MethodGet, http.MethodHead:
+		s.serveAttachment(w, r, abs)
+	case "PROPFIND":
+		if fi, err := os.Stat(abs); err != nil || !fi.Mode().IsRegular() {
+			http.NotFound(w, r)
+			return
+		}
+		w.Header().Set("Content-Type", `application/xml; charset="utf-8"`)
+		w.WriteHeader(http.StatusMultiStatus)
+		fmt.Fprint(w, `<?xml version="1.0" encoding="utf-8"?><D:multistatus xmlns:D="DAV:">`)
+		s.davFileAliasProps(w, href, label, abs)
+		fmt.Fprint(w, `</D:multistatus>`)
+	default:
+		http.Error(w, "A shared file is read-only", http.StatusForbidden)
+	}
 }
