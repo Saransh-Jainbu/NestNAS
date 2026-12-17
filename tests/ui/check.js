@@ -14,7 +14,7 @@ const BIN = path.resolve(process.env.NESTNAS_BIN || path.join(__dirname, "../../
 const PORT = Number(process.env.PORT || 18700);
 const URL = `http://127.0.0.1:${PORT}/`;
 const OUT = path.join(__dirname, "screenshots");
-const TABS = ["files", "search", "people", "movies", "backup", "shares", "trash", "snapshots", "health", "connect", "network", "users", "account"];
+const TABS = ["files", "search", "people", "movies", "backup", "shares", "trash", "duplicates", "snapshots", "health", "connect", "network", "users", "account"];
 const SIZES = { phone: { width: 360, height: 780 }, tablet: { width: 810, height: 1080 }, desktop: { width: 1280, height: 800 } };
 const AXE = require.resolve("axe-core/axe.min.js");
 

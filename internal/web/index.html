@@ -561,6 +561,13 @@ dialog.notif::backdrop{background:rgba(0,0,0,.28)}
 .sheet-list{display:flex;flex-direction:column;gap:8px;margin:14px 0}
 .sheet-list button,.share-dialog .sheet-x{width:100%}
 @media (max-width:640px){.share-dialog.sheet{width:100%;max-width:none;margin:auto 0 0;border-radius:20px 20px 0 0}}
+.duplicate-row { display: grid; grid-template-columns: 40px minmax(0,1fr) auto; align-items: center; gap: 10px; padding: 8px 0; }
+.duplicate-path { overflow-wrap: anywhere; }
+.duplicate-icon img { display: block; object-fit: cover; border-radius: 6px; }
+@media(max-width: 560px) {
+  .duplicate-row { grid-template-columns: 40px minmax(0,1fr); }
+  .duplicate-row button { grid-column: 2; justify-self: start; }
+}
 </style>
 </head>
 <body>
@@ -860,7 +867,7 @@ function pickFolder(start, onPick) {
 }
 
 /* ---------------- shell ---------------- */
-const TABS = [["files","Files",0,"folder"],["search","Search",0,"search"],["people","People",0,"smile"],["movies","Movies",0,"film"],["backup","Backup",0,"cloud"],["shares","Share links",0,"link"],["trash","Trash",0,"trash"],["snapshots","Snapshots",0,"clock"],["health","Health",1,"pulse"],["connect","Connect & security",1,"shield"],["network","Network",1,"wifi"],["users","Users",1,"users"],["account","Settings",0,"user"]];
+const TABS = [["files","Files",0,"folder"],["search","Search",0,"search"],["people","People",0,"smile"],["movies","Movies",0,"film"],["backup","Backup",0,"cloud"],["shares","Share links",0,"link"],["trash","Trash",0,"trash"],["duplicates","Duplicates",0,"copy"],["snapshots","Snapshots",0,"clock"],["health","Health",1,"pulse"],["connect","Connect & security",1,"shield"],["network","Network",1,"wifi"],["users","Users",1,"users"],["account","Settings",0,"user"]];
 const PRIMARY = ["files", "backup", "trash"]; // shown in the phone bottom bar; the rest are under "More"
 let storageTimer = null;
 // While the drive is missing, check every few seconds and carry on automatically when it returns.
@@ -909,12 +916,12 @@ function openTab(t) {
 function renderMain() {
   // A new <main> each time: a slow tab that finishes late then writes into the old one, not into this one.
   const old = $("main"), fresh = document.createElement("main"); fresh.id = "main"; fresh.tabIndex = -1; old.replaceWith(fresh);
-  if ((state.moving || !state.storageOk) && state.tab !== "account" && ["files", "search", "people", "movies", "backup", "shares", "trash", "snapshots", "users"].includes(state.tab)) {
+  if ((state.moving || !state.storageOk) && state.tab !== "account" && ["files", "search", "people", "movies", "backup", "shares", "trash", "duplicates", "snapshots", "users"].includes(state.tab)) {
     $("main").innerHTML = `<div class="card" style="max-width:560px;margin:24px auto"><div class="empty" style="padding:30px 0">${NEST}<b>Your storage drive isn't connected</b><span>Plug it back in and this page continues by itself. Settings, Connect &amp; security, Network and Health still work meanwhile.</span></div></div>`;
     return;
   }
-  if (state.locked && ["movies", "backup", "trash"].includes(state.tab)) return unlockPanel();
-  ({ files: tabFiles, search: tabSearch, people: tabPeople, movies: tabMovies, shares: tabShares, backup: tabBackup, trash: tabTrash, snapshots: tabSnapshots, health: tabHealth, connect: tabConnect, network: tabNetwork, users: tabUsers, account: tabAccount })[state.tab]();
+  if (state.locked && ["movies", "backup", "trash", "duplicates"].includes(state.tab)) return unlockPanel();
+  ({ files: tabFiles, search: tabSearch, people: tabPeople, movies: tabMovies, shares: tabShares, backup: tabBackup, trash: tabTrash, duplicates: tabDuplicates, snapshots: tabSnapshots, health: tabHealth, connect: tabConnect, network: tabNetwork, users: tabUsers, account: tabAccount })[state.tab]();
 }
 
 /* A phone-style bottom sheet of big buttons (used for "More" and per-file actions). */
@@ -2353,6 +2360,79 @@ async function personView(id) {
 }
 
 /* ---------------- Trash ---------------- */
+async function tabDuplicates() {
+  const m = $("main"), endpoint = "/api/duplicates";
+  let timer;
+  m.innerHTML = head("04", "Storage", "", "Duplicates", "Find files with identical contents in your own folders. Nothing is moved unless you choose a copy.") +
+    `<div class="card"><div class="toolbar">
+      <button id="dup-start" class="primary">Scan for duplicates</button>
+      <button id="dup-cancel" class="ghost" hidden>Cancel scan</button>
+      <p id="dup-status" role="status" aria-live="polite"></p></div>
+      <div id="dup-results"></div></div>`;
+  const start = m.querySelector("#dup-start"), cancel = m.querySelector("#dup-cancel");
+  const status = m.querySelector("#dup-status"), results = m.querySelector("#dup-results");
+
+  async function refresh(action) {
+    clearTimeout(timer);
+    start.disabled = true;
+    try {
+      const d = await api(endpoint, action ? {body: {cancel: action === "cancel"}} : {});
+      if (!m.isConnected) return;
+      if (action === "cancel") return refresh();
+      const scanning = d.phase === "scanning";
+      cancel.hidden = !scanning;
+      start.disabled = scanning;
+      status.textContent = scanning ? `Scanning… ${d.checked} files checked.` :
+        d.phase === "failed" ? d.error :
+        d.phase === "ready" ? (d.groups.length ? `${d.groups.length} ${d.groups.length === 1 ? "group" : "groups"}. Potential savings after emptying Trash: ${fmt(d.groups.reduce((n, g) => n + g.size * (g.files.length - 1), 0))}.` : "No duplicates found.") :
+        "Run a scan to check your files.";
+      results.replaceChildren();
+      if (scanning) timer = setTimeout(() => { if (m.isConnected) refresh(); }, 900);
+      if (d.phase !== "ready") return;
+      d.groups.forEach(g => {
+        const section = document.createElement("section");
+        section.style.marginBlock = "18px";
+        section.innerHTML = `<h3>${g.files.length} identical copies · ${fmt(g.size)} each</h3>`;
+        for (const f of g.files) {
+          const row = document.createElement("div");
+          row.className = "duplicate-row";
+          const photo = /\.(jpe?g|png|gif)$/i.test(f.path);
+          row.innerHTML = `<span class="duplicate-icon">${photo ?
+            `<img loading="lazy" width="40" height="40" alt="" src="/api/thumb?path=${encodeURIComponent(f.path)}&w=80">` : ico("file")}</span>
+            <span class="duplicate-path">${esc(f.path)}<br><small>${esc(new Date(f.modified * 1000).toLocaleString())}</small></span>
+            <button class="ghost">Move to Trash</button>`;
+          const move = row.querySelector("button");
+          move.onclick = guard(async () => {
+            if (!confirm(`Move "${f.path}" to Trash? An identical copy will be kept. You can restore this file from Trash.`)) return;
+            results.querySelectorAll("button").forEach(b => b.disabled = true);
+            start.disabled = true;
+            try {
+              await api(endpoint + "/trash", {body: {id: d.id, path: f.path}});
+              toast("Moved to Trash");
+              await refresh();
+            } catch (e) {
+              results.querySelectorAll("button").forEach(b => b.disabled = false);
+              start.disabled = false;
+              throw e;
+            }
+          });
+          section.append(row);
+        }
+        results.append(section);
+      });
+    } catch (e) {
+      if (!m.isConnected) return;
+      status.textContent = e.message;
+      start.disabled = false;
+      cancel.hidden = true;
+    }
+  }
+
+  start.onclick = () => refresh("start");
+  cancel.onclick = () => refresh("cancel");
+  await refresh();
+}
+
 async function tabTrash() {
   const m = $("main"); const d = await api("/api/trash");
   m.innerHTML = head("04", "Storage", "", "Trash", `Deleted items are kept for ${d.days} days and then removed automatically. Items in the trash count toward your storage until it is emptied.`) + `

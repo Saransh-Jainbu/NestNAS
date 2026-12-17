@@ -396,3 +396,21 @@ Either person can stop a share: the owner under **Shared by you** in Files, the 
 an account's grants leaves the contents on disk. The separate administrator
 option to permanently delete a user's files still deletes that user's own
 data when selected.
+
+
+## Find duplicate files
+
+Open **Duplicates** (under **More** on phones) and select **Scan for duplicates**.
+The scan compares file contents, not just names, and works on unlocked encrypted
+storage. It searches only your own active files. It skips Trash, versions,
+snapshots, symbolic links, and empty files. It stops rather than showing a
+partial result if it exceeds 50,000 entries, 256 duplicate file results, or
+two minutes. Only one scan runs at a time.
+
+Review the paths and use **Move to Trash** next to a copy you no longer need.
+NestNAS checks that a separate identical copy is still available before moving
+the selected file. If files change, start a new scan. You can restore moved
+files from **Trash**. Potential savings are estimates; items in Trash still
+count against your allowance until they are permanently removed.
+
+![Duplicates dashboard showing two groups of matching files](../assets/screenshots/duplicates.png)

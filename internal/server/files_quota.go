@@ -83,13 +83,29 @@ func (s *Server) commitUpload(u config.User, root, tmp, dest string, n int64) er
 	if s.storedBytes(q, root)+n > u.QuotaBytes {
 		return errOverQuota
 	}
+	if err := s.replaceWithVersion(root, tmp, dest); err != nil {
+		return err
+	}
+	s.temps.Delete(filepath.Base(tmp))
+	return nil
+}
+
+// replaceWithVersion commits a staged replacement. The caller holds the owner's quota lock so
+// a duplicate check cannot see the interval between saving the old version and installing the new file.
+func (s *Server) replaceWithVersion(root, tmp, dest string) error {
 	undo := s.saveVersion(root, dest)
 	if err := os.Rename(tmp, dest); err != nil {
 		undo()
 		return err
 	}
-	s.temps.Delete(filepath.Base(tmp))
 	return nil
+}
+
+func (s *Server) commitRestore(user, root, tmp, dest string) error {
+	q := s.quotaOf(user)
+	q.mu.Lock()
+	defer q.mu.Unlock()
+	return s.replaceWithVersion(root, tmp, dest)
 }
 
 var errDiskFull = errors.New("the disk is nearly full")
