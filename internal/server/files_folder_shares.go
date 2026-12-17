@@ -100,19 +100,26 @@ func (s *Server) folderShares(w http.ResponseWriter, r *http.Request, u config.U
 		rel := strings.Trim(input.Path, "/")
 		abs, err := sharePath(root, rel)
 		if err != nil || rel == "" {
-			jerr(w, 400, "Choose a folder inside your Files tab")
+			jerr(w, 400, "Choose a file or folder inside your Files tab")
 			return
 		}
-		if fi, err := os.Stat(abs); err != nil || !fi.IsDir() {
-			jerr(w, 400, "Choose an existing folder")
+		fi, err := os.Stat(abs)
+		if err != nil || !(fi.IsDir() || fi.Mode().IsRegular()) {
+			jerr(w, 400, "Choose an existing file or folder")
 			return
 		}
-		share, err := s.st.AddFolderShare(u.Name, strings.ToLower(strings.TrimSpace(input.Recipient)), rel, input.Write)
+		recipient := strings.ToLower(strings.TrimSpace(input.Recipient))
+		var share config.FolderShare
+		if fi.IsDir() {
+			share, err = s.st.AddFolderShare(u.Name, recipient, rel, input.Write)
+		} else {
+			share, err = s.st.AddFileShare(u.Name, recipient, rel)
+		}
 		switch err {
 		case nil:
 			jsonOut(w, 201, share)
 		case config.ErrExists:
-			jerr(w, 409, "This folder is already shared with that user")
+			jerr(w, 409, "This is already shared with that user")
 		case config.ErrInvalid:
 			jerr(w, 400, "Choose another NestNAS user")
 		default:
@@ -181,7 +188,7 @@ func (s *Server) incomingFolderShare(recipient, id string) (config.FolderShare, 
 		if err != nil {
 			break
 		}
-		if fi, err := os.Stat(abs); err == nil && fi.IsDir() {
+		if fi, err := os.Stat(abs); err == nil && (share.File && fi.Mode().IsRegular() || !share.File && fi.IsDir()) {
 			return share, owner, root, true
 		}
 	}
@@ -189,6 +196,13 @@ func (s *Server) incomingFolderShare(recipient, id string) (config.FolderShare, 
 }
 
 func shareTarget(root string, share config.FolderShare, rel string) (string, bool) {
+	if share.File {
+		// A shared file has nothing below it.
+		if strings.Trim(rel, "/") != "" {
+			return "", false
+		}
+		return "/" + share.Path, true
+	}
 	folder, err := sharePath(root, share.Path)
 	if err != nil {
 		return "", false
@@ -230,6 +244,10 @@ func (s *Server) sharedFiles(w http.ResponseWriter, r *http.Request, u config.Us
 	q.Del("backup")
 	r.URL.RawQuery = q.Encode()
 	action := q.Get("action")
+	if share.File && (r.Method != http.MethodGet || action == "list") {
+		jerr(w, 403, "A shared file can only be opened or downloaded")
+		return
+	}
 	if r.Method == http.MethodGet {
 		switch action {
 		case "list":

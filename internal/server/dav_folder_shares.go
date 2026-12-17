@@ -37,7 +37,7 @@ func incomingAliases(shares []config.FolderShare, user string) map[string]string
 	aliases := make(map[string]string)
 	used := make(map[string]bool)
 	for _, sh := range shares {
-		if sh.Recipient != user || !sh.Accepted {
+		if sh.Recipient != user || !sh.Accepted || sh.File {
 			continue
 		}
 		base := path.Base(sh.Path) + " (" + sh.Owner + ")"

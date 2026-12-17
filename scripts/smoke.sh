@@ -144,6 +144,19 @@ chk "share: rename" "$(code -b "$BJ" -X POST "$SF&action=rename&path=test&name=r
 chk "share: delete" "$(code -b "$BJ" -X POST "$SF&action=delete&path=renamed")" 200
 chk "folder share: recipient removes access" "$(code -b "$BJ" -X POST -d '{"id":"'"$GRANT"'"}' "$B/api/folder-shares/revoke")" 200
 chk "folder share: revoked WebDAV access refused" "$(code -u bob:bobpass123 "$DAV_SHARE/f.txt")" 404
+# One file shared with a user: read-only, opens by id, no folder behaviour.
+FG=$(curl -s -b "$J" -X POST -d '{"recipient":"bob","path":"/docs/f.txt","write":true}' "$B/api/folder-shares" |
+  python3 -c 'import json,sys; d=json.load(sys.stdin); print(d["id"] if d.get("file") and not d.get("write") else "")')
+chk "file share: created read-only" "$([ -n "$FG" ] && echo ok)" ok
+FSF="$B/api/shared-files?id=$FG&path="
+chk "file share: pending gives no access" "$(code -b "$BJ" "$FSF&action=download")" 404
+curl -s -o /dev/null -b "$BJ" -X POST -d '{"id":"'"$FG"'","accept":true}' "$B/api/folder-shares/respond"
+chk "file share: recipient downloads it" "$(code -b "$BJ" "$FSF&action=download")" 200
+chk "file share: cannot list it as a folder" "$(code -b "$BJ" "$FSF&action=list")" 403
+chk "file share: cannot delete it" "$(code -b "$BJ" -X POST "$FSF&action=delete")" 403
+chk "file share: not in WebDAV" "$(curl -s -u bob:bobpass123 -X PROPFIND -H 'Depth: 1' "$B/dav/Shared%20with%20me/" | grep -c 'f.txt')" 0
+chk "file share: revoke" "$(code -b "$J" -X POST -d '{"id":"'"$FG"'"}' "$B/api/folder-shares/revoke")" 200
+chk "file share: revoked gives no access" "$(code -b "$BJ" "$FSF&action=download")" 404
 # Reusing a path must not transfer access to the replacement folder.
 for transport in web dav; do
   for op in rename move delete; do

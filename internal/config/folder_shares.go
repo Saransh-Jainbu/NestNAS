@@ -12,7 +12,8 @@ type FolderShare struct {
 	Recipient string `json:"recipient"`
 	Path      string `json:"path"`
 	Write     bool   `json:"write"`
-	Accepted  bool   `json:"accepted"` // the recipient has said yes; until then the share gives no access
+	Accepted  bool   `json:"accepted"`       // the recipient has said yes; until then the share gives no access
+	File      bool   `json:"file,omitempty"` // Path is a single file, shared read-only
 }
 
 func (s *Store) FolderShares(user string) []FolderShare {
@@ -28,6 +29,15 @@ func (s *Store) FolderShares(user string) []FolderShare {
 }
 
 func (s *Store) AddFolderShare(owner, recipient, path string, write bool) (FolderShare, error) {
+	return s.addShare(owner, recipient, path, write, false)
+}
+
+// AddFileShare offers one file to another user. It is always read-only.
+func (s *Store) AddFileShare(owner, recipient, path string) (FolderShare, error) {
+	return s.addShare(owner, recipient, path, false, true)
+}
+
+func (s *Store) addShare(owner, recipient, path string, write, file bool) (FolderShare, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	exists := func(name string) bool {
@@ -41,7 +51,7 @@ func (s *Store) AddFolderShare(owner, recipient, path string, write bool) (Folde
 			return FolderShare{}, ErrExists
 		}
 	}
-	share := FolderShare{ID: auth.Token(16), Owner: owner, Recipient: recipient, Path: path, Write: write}
+	share := FolderShare{ID: auth.Token(16), Owner: owner, Recipient: recipient, Path: path, Write: write, File: file}
 	before := s.c.FolderShares
 	s.c.FolderShares = append(before, share)
 	if err := s.save(); err != nil {

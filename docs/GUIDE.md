@@ -240,7 +240,7 @@ Deleting over WebDAV moves to the trash. Tested with the GNOME client; Finder an
 
 ## Share links
 
-A link lets anyone who has it download one file, until it expires or you remove it on the Sharing tab. It stays with the file when you rename or move it in NestNAS, and ends when you delete the file.
+A link lets anyone who has it download one file, until it expires or you remove it on the Sharing tab. Create one from a file's **Share** menu and pick how long it works (1 hour, 1 day, 7 days or never); the link is copied for you. It stays with the file when you rename or move it in NestNAS, and ends when you delete the file.
 
 ## External drives
 
@@ -378,23 +378,21 @@ The key-derivation code is checked against the official RFC test vectors and Ope
 - **Health:** most USB drives don't report temperature or SMART data; with `smartmontools` installed NestNAS can read them (usually needs root or administrator rights). Windows shows everything except the processor temperature, which Windows only gives to administrators. macOS shows fewer readings.
 - Each new device needs the certificate once; sessions end when NestNAS restarts.
 
-## Share a folder with another NestNAS user
+## Share with another NestNAS user
 
-Open the folder in **Files**, select **Share this folder**, and select the
-other person's NestNAS username. Choose read-only access for browsing and
-downloads, or read-write access to upload, create folders, rename and delete items.
-Cancel or Escape closes the dialog without granting access.
-The recipient opens the folder from **Shared with me** in Files or in the
-WebDAV drive. If that WebDAV name is already taken, NestNAS adds a number.
+**A folder.** Open the folder in **Files**, select **Share**, pick the other person's NestNAS username, and choose **View only** or **Can edit** (upload, create folders, rename and delete). Cancel or Escape closes the dialog without sharing anything.
 
-The folder stays in the owner's storage. New files and versions count
+**A single file.** Open the file's **Share** menu and choose **Share with person**. A shared file is always view-only: the other person can open and download it, not change it. It does not appear in the WebDAV drive.
+
+**The other person has to accept.** They get a notification under the bell at the top of the sidebar and choose **Accept** or **Reject**. Until they accept, they can't see anything. After they accept, it appears in their Files list under **Shared with you** and opens in place. Shared folders also appear in the WebDAV drive. If that WebDAV name is already taken, NestNAS adds a number.
+
+The folder or file stays in the owner's storage. New files and versions count
 against the owner's allowance, regardless of who writes them. WebDAV moves
-and copies through a share stay within that share. Grants follow folders and their parents when moved
-or renamed in Files or WebDAV. Deleting a folder revokes all grants beneath
-it, even if you restore it or reuse the name. Open **Shared with me** again
-to find a renamed WebDAV folder, listed as **photos (alice)**.
+and copies through a share stay within that share. Shares follow folders and files when they are moved
+or renamed. Deleting a folder or file ends every share beneath it, even if you restore it or reuse the name.
+A renamed WebDAV folder is listed as **photos (alice)**.
 
-Either person can choose **Remove access** in Files. Removing a grant or
+Either person can stop a share: the owner under **Shared by you** in Files, the other person with **Remove** next to the item in **Shared with you**. Removing a grant or
 an account's grants leaves the contents on disk. The separate administrator
 option to permanently delete a user's files still deletes that user's own
 data when selected.

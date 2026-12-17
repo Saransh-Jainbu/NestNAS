@@ -540,6 +540,23 @@ dialog.notif::backdrop{background:rgba(0,0,0,.28)}
 .sh-grid .gname{white-space:nowrap;text-overflow:ellipsis;max-height:none}
 .sh-grid .gmore{position:absolute;top:6px;right:6px;z-index:2;width:30px;height:30px;background:rgba(0,0,0,.5);color:#fff}
 .sh-empty{margin:14px 4px 4px;color:var(--mute);font-size:14px}
+.fshare{width:min(440px,94vw)}
+.fshare .fs-name{display:flex;align-items:center;gap:8px;margin:2px 0 14px}.fshare .fs-name .ic{width:16px;height:16px;flex:none}
+.fshare .seg{display:flex;gap:4px;padding:4px;border-radius:14px;background:var(--panel2);margin-bottom:16px}
+.fshare .seg button{flex:1;padding:9px 10px;border-radius:10px;border:0;background:transparent;color:var(--mute);font:600 13px/1.2 var(--sans)}
+.fshare .seg button.on{background:var(--tint);color:var(--accent)}
+.fshare .fs-label{display:block;font:600 12px/1.2 var(--sans);letter-spacing:.04em;text-transform:uppercase;color:var(--mute);margin:0 0 8px}
+.fshare .chips{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-bottom:16px}
+.fshare .chips input{position:absolute;opacity:0;pointer-events:none}
+.fshare .chips span{display:block;text-align:center;padding:10px 4px;border-radius:12px;border:1px solid var(--line);font:500 13px/1.2 var(--sans);cursor:pointer}
+.fshare .chips input:checked+span{border-color:var(--accent);background:var(--tint);color:var(--accent)}
+.fshare .chips input:focus-visible+span{outline:2px solid var(--accent);outline-offset:2px}
+.fshare .fs-go{width:100%}
+.fshare .fs-ok{display:flex;align-items:center;gap:8px;color:var(--ok);font:600 14px/1.3 var(--sans);margin:2px 0 10px}.fshare .fs-ok .ic{width:18px;height:18px;flex:none}
+.fshare .fs-out .fs-go+details{margin-top:10px}
+.fshare input[readonly]{width:100%;margin-top:8px;padding:10px 12px;border:1px solid var(--line);border-radius:12px;background:var(--panel2);color:inherit;font:12px/1.4 var(--mono)}
+.fshare .fs-foot{display:flex;justify-content:flex-end;margin-top:18px}
+@media (max-width:640px){.fshare{width:100%;max-width:none;margin:auto 0 0;border-radius:20px 20px 0 0}}
 .share-dialog h2{font-size:18px;margin:0 0 4px}
 .sheet-list{display:flex;flex-direction:column;gap:8px;margin:14px 0}
 .sheet-list button,.share-dialog .sheet-x{width:100%}
@@ -972,6 +989,80 @@ function actionSheet(title, actions) {
   dialog.showModal();
 }
 
+// Share one file: a link anyone with it can open, or an offer to another NestNAS user.
+async function shareFileDialog(full, name) {
+  let users = [];
+  try { users = (await api("/api/folder-shares")).users || []; } catch (e) { /* link sharing still works */ }
+  const dialog = mk("dialog", "share-dialog fshare");
+  dialog.setAttribute("aria-label", `Share ${name}`);
+  const spans = [["1", "1 hour"], ["24", "1 day"], ["168", "7 days"], ["0", "Never"]];
+  dialog.innerHTML = `<h2>Share</h2><p class="small mute fs-name">${ico(iconKind({ name }))}<span>${esc(name)}</span></p>
+    ${users.length ? `<div class="seg" role="tablist"><button type="button" role="tab" class="on" data-t="link" aria-selected="true">Get link</button><button type="button" role="tab" data-t="user" aria-selected="false">Share with person</button></div>` : ""}
+    <div data-p="link">
+      <span class="fs-label" id="fs-l">Link works for</span>
+      <div class="chips" role="radiogroup" aria-labelledby="fs-l">${spans.map(([v, l], i) => `<label><input type="radio" name="hrs" value="${v}"${i === 1 ? " checked" : ""}><span>${l}</span></label>`).join("")}</div>
+      <button type="button" class="fs-go fs-make">${ico("link")} Create link</button>
+      <div class="fs-out" hidden>
+        <div class="fs-ok">${ico("check")}<span>Link copied</span></div>
+        <button type="button" class="fs-go fs-copy">${ico("copy")} Copy link again</button>
+        <details><summary>Show link</summary><input readonly aria-label="Share link"></details>
+        <p class="small mute fs-note"></p>
+      </div>
+      <div class="err" role="alert"></div>
+    </div>
+    <div data-p="user" hidden>
+      <label class="fs-label" for="fs-u">Share with</label>
+      <select id="fs-u"><option value="">Choose a person</option>${users.map(n => `<option>${esc(n)}</option>`).join("")}</select>
+      <button type="button" class="fs-go fs-send">${ico("users")} Share with person</button>
+      <p class="small mute" style="margin-top:12px">They get a notification and choose whether to accept. They can open and download the file, but not change it.</p>
+      <div class="fs-done" hidden></div>
+      <div class="err" role="alert"></div>
+    </div>
+    <div class="fs-foot"><button type="button" class="ghost fs-x">Done</button></div>`;
+  const $d = sel => dialog.querySelector(sel);
+  const fail = (pane, e) => { $d(`[data-p=${pane}] .err`).textContent = e ? e.message : ""; };
+  dialog.querySelectorAll(".seg button").forEach(b => b.onclick = () => {
+    dialog.querySelectorAll(".seg button").forEach(x => { const on = x === b; x.classList.toggle("on", on); x.setAttribute("aria-selected", on); });
+    dialog.querySelectorAll("[data-p]").forEach(p => { p.hidden = p.dataset.p !== b.dataset.t; });
+  });
+  let link = "", changed = false;
+  const copy = async () => { try { await navigator.clipboard.writeText(link); return true; } catch (e) { return false; } };
+  $d(".fs-make").onclick = async e => {
+    const btn = e.currentTarget; btn.disabled = true; fail("link");
+    try {
+      const hours = Number(dialog.querySelector("[name=hrs]:checked").value);
+      const r = await api("/api/share", { body: { path: full, hours } });
+      link = location.origin + r.url;
+      changed = true;
+      btn.hidden = true;
+      $d(".fs-out").hidden = false;
+      $d(".fs-out input").value = link;
+      $d(".fs-note").textContent = `Anyone with the link can download this file${hours ? `, for ${spans.find(x => x[0] === String(hours))[1].toLowerCase()}` : ", until you remove it"}. It works on this network, and anywhere you reach this NAS. You can remove it any time under Share links.`;
+      const ok = await copy();
+      $d(".fs-ok span").textContent = ok ? "Link copied" : "Link ready";
+      if (!ok) $d(".fs-out details").open = true;
+    } catch (err) { fail("link", err); btn.disabled = false; }
+  };
+  $d(".fs-copy").onclick = async () => { const ok = await copy(); $d(".fs-ok span").textContent = ok ? "Link copied" : "Copy it from below"; if (!ok) $d(".fs-out details").open = true; };
+  $d(".fs-send").onclick = async e => {
+    const btn = e.currentTarget, who = $d("#fs-u").value; fail("user");
+    if (!who) return fail("user", new Error("Choose a person"));
+    btn.disabled = true;
+    try {
+      await api("/api/folder-shares", { body: { recipient: who, path: full, write: false } });
+      changed = true;
+      btn.hidden = true;
+      const done = $d(".fs-done"); done.hidden = false;
+      done.innerHTML = `<div class="fs-ok">${ico("check")}<span>Sent to ${esc(who)}. They need to accept it.</span></div>`;
+    } catch (err) { fail("user", err); btn.disabled = false; }
+  };
+  $d(".fs-x").onclick = () => dialog.close();
+  dialog.onclick = e => { if (e.target === dialog) dialog.close(); };
+  dialog.onclose = () => { dialog.remove(); if (changed && $("main")) { if (state.tab === "shares") tabShares(); else if (state.tab === "files") tabFiles(); } };
+  document.body.append(dialog);
+  dialog.showModal();
+}
+
 async function incomingShares() {
   try {
     const { shares } = await api("/api/folder-shares");
@@ -1000,11 +1091,11 @@ async function openNotifications() {
   dialog.innerHTML = `<div class="nhead"><h2>Notifications</h2><button type="button" class="ib" aria-label="Close">${ico("x")}</button></div><div class="nlist"></div>`;
   const list = dialog.querySelector(".nlist");
   const empty = () => {
-    if (!list.querySelector(".ncard")) list.innerHTML = `<div class="nempty">${ico("bell")}<b>You're all caught up</b><span>When someone shares a folder with you, it shows up here.</span></div>`;
+    if (!list.querySelector(".ncard")) list.innerHTML = `<div class="nempty">${ico("bell")}<b>You're all caught up</b><span>When someone shares a file or folder with you, it shows up here.</span></div>`;
   };
   (state.invites || []).forEach(share => {
     const leaf = share.path.split("/").pop();
-    const card = mk("div", "ncard", `<span class="avatar">${esc(share.owner.slice(0, 1))}</span><div class="ntx"><span><b>${esc(share.owner)}</b> shared <b>${esc(leaf)}</b> with you</span><small>${share.write ? "Can view and edit" : "Can view"}</small><div class="nact"></div><div class="err" role="alert"></div></div>`);
+    const card = mk("div", "ncard", `<span class="avatar">${esc(share.owner.slice(0, 1))}</span><div class="ntx"><span><b>${esc(share.owner)}</b> shared ${share.file ? "the file " : ""}<b>${esc(leaf)}</b> with you</span><small>${share.file ? "Can open and download" : share.write ? "Can view and edit" : "Can view"}</small><div class="nact"></div><div class="err" role="alert"></div></div>`);
     const answer = async accept => {
       card.querySelectorAll("button").forEach(b => { b.disabled = true; });
       try {
@@ -1085,7 +1176,7 @@ async function folderSharesPanel(container) {
       await api("/api/folder-shares/revoke", { body: { id: share.id } });
       await folderSharesPanel(container);
     }));
-    row.append(mk("div", "sh-info", `<span class="sh-ico">${ico("users")}</span><span class="sh-txt"><b>${esc(leaf)}</b><small>${esc(share.recipient)} · ${share.write ? "Can edit" : "View only"}${share.accepted ? "" : " · Waiting for reply"}</small></span>`), stop);
+    row.append(mk("div", "sh-info", `<span class="sh-ico">${ico(share.file ? iconKind({ name: leaf }) : "users")}</span><span class="sh-txt"><b>${esc(leaf)}</b><small>${esc(share.recipient)} · ${share.write && !share.file ? "Can edit" : "View only"}${share.accepted ? "" : " · Waiting for reply"}</small></span>`), stop);
     out.append(row);
   });
   container.append(out);
@@ -1096,14 +1187,17 @@ function addSharedFolders(container, isGallery, shares) {
   container.appendChild(mk("div", "ghead", `<span>Shared with you</span><small>${shares.length}</small>`));
   shares.forEach(share => {
     const leaf = share.path.split("/").pop();
-    const sub = `Shared by ${share.owner} · ${share.write ? "Can edit" : "View only"}`;
-    const open = guard(() => openSharedFolder(share, ""));
+    const sub = `Shared by ${share.owner} · ${share.write && !share.file ? "Can edit" : "View only"}`;
+    const fileUrl = action => "/api/shared-files?" + new URLSearchParams({ id: share.id, action, path: "" });
+    const open = share.file ? () => window.open(fileUrl("view"), "_blank", "noopener") : guard(() => openSharedFolder(share, ""));
+    const kind = share.file ? iconKind({ name: leaf }) : "folder";
+    const glyph = share.file ? ico(kind) : ico("users");
     const remove = guard(() => shareDialog("Remove from my list?", `<p>${esc(leaf)} from ${esc(share.owner)} will disappear from your list. They can share it with you again.</p>`, "Remove", async () => {
       await api("/api/folder-shares/revoke", { body: { id: share.id } });
       await tabFiles();
     }));
     if (isGallery) {
-      const card = mk("div", "gcard", `<div class="gimg"><span class="gico k-folder">${ico("users")}</span></div><div class="gname">${esc(leaf)}</div>`);
+      const card = mk("div", "gcard", `<div class="gimg"><span class="gico k-${kind}">${glyph}</span></div><div class="gname">${esc(leaf)}</div>`);
       card.tabIndex = 0;
       card.setAttribute("role", "button");
       card.setAttribute("aria-label", `${leaf}. ${sub}`);
@@ -1112,12 +1206,14 @@ function addSharedFolders(container, isGallery, shares) {
       container.appendChild(card);
       return;
     }
-    const row = mk("div", "frow shared", `<div class="fn" tabindex="0" role="button" aria-label="${esc(leaf)}. ${esc(sub)}"><span class="ft k-folder">${ico("users")}</span><div class="ftx"><b>${esc(leaf)}</b><small>${esc(sub)}</small></div></div><span class="fsz"></span><span class="fdt"></span><div class="acts"><button class="ib" data-a="rm" title="Remove from my list" aria-label="Remove ${esc(leaf)} from my list">${ico("x")}</button><button class="ib morerow" aria-label="More actions for ${esc(leaf)}">${ico("more")}</button></div>`);
+    const row = mk("div", "frow shared", `<div class="fn" tabindex="0" role="button" aria-label="${esc(leaf)}. ${esc(sub)}"><span class="ft k-${kind}">${glyph}</span><div class="ftx"><b>${esc(leaf)}</b><small>${esc(sub)}</small></div></div><span class="fsz"></span><span class="fdt"></span><div class="acts">${share.file ? `<button class="ib" data-a="dl" title="Download" aria-label="Download ${esc(leaf)}">${ico("download")}</button>` : ""}<button class="ib" data-a="rm" title="Remove from my list" aria-label="Remove ${esc(leaf)} from my list">${ico("x")}</button><button class="ib morerow" aria-label="More actions for ${esc(leaf)}">${ico("more")}</button></div>`);
     const fn = row.querySelector(".fn");
     fn.onclick = open;
     fn.onkeydown = e => { if (e.target === fn && e.key === "Enter") open(); };
-    row.querySelector("[data-a]").onclick = e => { e.stopPropagation(); remove(); };
-    row.querySelector(".morerow").onclick = e => { e.stopPropagation(); actionSheet(leaf, [{ label: "Remove from my list", danger: true, run: remove }]); };
+    row.querySelector("[data-a=rm]").onclick = e => { e.stopPropagation(); remove(); };
+    const dl = row.querySelector("[data-a=dl]");
+    if (dl) dl.onclick = e => { e.stopPropagation(); location.href = fileUrl("download"); };
+    row.querySelector(".morerow").onclick = e => { e.stopPropagation(); actionSheet(leaf, [...(share.file ? [{ label: "Download", run: () => { location.href = fileUrl("download"); } }] : []), { label: "Remove from my list", danger: true, run: remove }]); };
     container.appendChild(row);
   });
 }
@@ -1366,7 +1462,7 @@ async function tabFiles() {
     const tile = hasThumb(it) ? `<span class="ft"><img loading="lazy" alt="" src="${thumb(it, 96)}"></span>` : `<span class="ft k-${kind}">${ico(kind)}</span>`;
     row.innerHTML = `<div class="fn" tabindex="0" role="button">${chkHTML(it)}${tile}<div class="ftx"><b>${esc(it.name)}</b><small>${it.dir ? "Folder" : fmt(it.size)} · ${when.toLocaleDateString()}</small></div></div>
       <span class="fsz">${it.dir ? "" : fmt(it.size)}</span><span class="fdt">${when.toLocaleDateString(undefined, { year: "numeric", month: "short", day: "numeric" })}</span>
-      <div class="acts">${canView ? `<button class="ib" data-a="view" title="View" aria-label="View">${ico("eye")}</button>` : ""}${it.dir ? `<button class="ib" data-a="zip" title="Download as zip" aria-label="Download as zip">${ico("archive")}</button>` : `<button class="ib" data-a="dl" title="Download" aria-label="Download">${ico("download")}</button><button class="ib" data-a="ver" title="Version history" aria-label="Version history">${ico("clock")}</button><button class="ib" data-a="sh" title="Share link" aria-label="Share link">${ico("link")}</button>`}<button class="ib" data-a="mv" title="Move to another folder" aria-label="Move to another folder">${ico("folder")}</button><button class="ib" data-a="rn" title="Rename" aria-label="Rename">${ico("edit")}</button><button class="ib bad" data-a="rm" title="Move to trash" aria-label="Move to trash">${ico("trash")}</button><button class="ib morerow" aria-label="Actions for ${esc(it.name)}">${ico("more")}</button></div>`;
+      <div class="acts">${canView ? `<button class="ib" data-a="view" title="View" aria-label="View">${ico("eye")}</button>` : ""}${it.dir ? `<button class="ib" data-a="zip" title="Download as zip" aria-label="Download as zip">${ico("archive")}</button>` : `<button class="ib" data-a="dl" title="Download" aria-label="Download">${ico("download")}</button><button class="ib" data-a="ver" title="Version history" aria-label="Version history">${ico("clock")}</button><button class="ib" data-a="sh" title="Share" aria-label="Share">${ico("users")}</button>`}<button class="ib" data-a="mv" title="Move to another folder" aria-label="Move to another folder">${ico("folder")}</button><button class="ib" data-a="rn" title="Rename" aria-label="Rename">${ico("edit")}</button><button class="ib bad" data-a="rm" title="Move to trash" aria-label="Move to trash">${ico("trash")}</button><button class="ib morerow" aria-label="Actions for ${esc(it.name)}">${ico("more")}</button></div>`;
     const th = row.querySelector(".ft img"); if (th) th.onerror = () => { const t = th.parentElement; t.classList.add("k-" + kind); t.innerHTML = ico(kind); };
     const fn = row.querySelector(".fn"); fn.onclick = ev => clickIt(it, ev); fn.onkeydown = e => { if (e.target !== fn) return; if (e.key === "Enter") clickIt(it, e); else if (e.key === " ") { e.preventDefault(); toggle(it, e.shiftKey); } };
     const act = guard(async (a) => {
@@ -1377,7 +1473,7 @@ async function tabFiles() {
       if (a === "mv") moveDialog([full]);
       if (a === "rn") { const n = prompt("New name", it.name); if (n && n !== it.name) { await api("/api/rename", { body: { path: full, name: n } }); tabFiles(); } }
       if (a === "rm") { if (confirm(`Move "${it.name}" to the trash? You can restore it later.`)) { await api("/api/delete", { body: { path: full } }); tabFiles(); } }
-      if (a === "sh") { const h = prompt("Link expires after how many hours? (0 = never)", "24"); if (h === null) return; const n = Number(h.trim() || NaN); if (!(n >= 0)) return toast("Enter a number of hours, or 0 for no end"); const r = await api("/api/share", { body: { path: full, hours: n } }); const link = location.origin + r.url; try { await navigator.clipboard.writeText(link); toast("Link copied: " + link); } catch (e) { prompt("Copy this link:", link); } }
+      if (a === "sh") shareFileDialog(full, it.name);
     });
     row.querySelectorAll("button[data-a]").forEach(b => b.onclick = e => { e.stopPropagation(); act(b.dataset.a); });
     row.querySelector(".morerow").onclick = e => {
@@ -1385,7 +1481,7 @@ async function tabFiles() {
       const items = [];
       if (canView) items.push({ icon: "eye", label: "View", run: () => act("view") });
       if (it.dir) items.push({ icon: "archive", label: "Download as zip", run: () => act("zip") });
-      else { items.push({ icon: "download", label: "Download", run: () => act("dl") }); items.push({ icon: "link", label: "Share link", run: () => act("sh") }); items.push({ icon: "clock", label: "Version history", run: () => act("ver") }); }
+      else { items.push({ icon: "download", label: "Download", run: () => act("dl") }); items.push({ icon: "users", label: "Share…", run: () => act("sh") }); items.push({ icon: "clock", label: "Version history", run: () => act("ver") }); }
       items.push({ icon: "edit", label: "Rename", run: () => act("rn") });
       items.push({ icon: "folder", label: "Move to…", run: () => act("mv") });
       items.push({ icon: "trash", label: "Move to trash", danger: true, run: () => act("rm") });
