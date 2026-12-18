@@ -3,6 +3,7 @@ package main
 
 import (
 	"fmt"
+	"io"
 	"os"
 	"runtime"
 
@@ -28,7 +29,7 @@ func main() {
 	}
 	switch cmd {
 	case "help":
-		printHelp()
+		printHelp(os.Stdout)
 	case "serve":
 		cli.Serve(args, version)
 	case "user":
@@ -38,12 +39,12 @@ func main() {
 	case "version", "-v", "--version":
 		fmt.Println(versionString())
 	default:
-		fmt.Fprintf(os.Stderr, "usage: nestnas [serve [--port N] [--home DIR]] | user reset-password [--home DIR] <name> | service install|uninstall|status | version\n")
+		printHelp(os.Stderr)
 		os.Exit(2)
 	}
 }
-func printHelp() {
-	fmt.Println(`NestNAS - Turn any laptop into a NAS.
+func printHelp(w io.Writer) {
+	fmt.Fprintln(w, `NestNAS - Turn any laptop into a NAS.
 
 Usage:
   nestnas [command] [flags]
@@ -53,9 +54,9 @@ Commands:
   serve                 Start the NestNAS server
   user reset-password   Reset a user's password
   service install       Install NestNAS as a background service
-  service uninstall    Remove the background service
-  service status       Show the service status
-  version              Show the NestNAS version
+  service uninstall     Remove the background service
+  service status        Show the service status
+  version               Show the NestNAS version
 
 Run "nestnas serve -h" for server options.`)
 }
