@@ -78,6 +78,35 @@ chk "bob not admin" "$(code -b $BJ $B/api/users)" 403
 chk "bad login" "$(code -X POST -d '{"username":"bob","password":"nope"}' $B/api/login)" 401
 mkdir -p "$T/store/users/admin/site"; echo '<h1>hi</h1>' > "$T/store/users/admin/site/index.html"
 
+# --- duplicate finder and reversible trash (also runs on encrypted storage) ---
+chk "duplicates: login required" "$(code "$B/api/duplicates")" 401
+chk "duplicates: foreign origin refused" "$(code -b "$J" -H 'Origin: http://evil.com' -d '{}' "$B/api/duplicates")" 403
+for name in dup-one.txt dup-two.txt; do
+  chk "duplicates: upload $name" "$(code -b "$J" -X PUT --data-binary "@$T/f.txt" "$B/api/upload?path=/&name=$name")" 200
+done
+chk "duplicates: start scan" "$(code -b "$J" -d '{}' "$B/api/duplicates")" 200
+DUP_ID=""
+for i in $(seq 1 50); do
+  DUP_ID=$($C "$B/api/duplicates" | python3 -c 'import json,sys; d=json.load(sys.stdin); print(d["id"] if d["phase"]=="ready" and any({f["path"] for f in g["files"]}=={"/dup-one.txt","/dup-two.txt","/docs/f.txt"} for g in d["groups"]) else "")')
+  [ -n "$DUP_ID" ] && break
+  sleep 0.2
+done
+if [ -n "$DUP_ID" ]; then
+  ok "duplicates: groups identical content"
+  chk "duplicates: another account cannot use scan" "$(code -b "$BJ" -d '{"id":"'"$DUP_ID"'","path":"/dup-one.txt"}' "$B/api/duplicates/trash")" 409
+  chk "duplicates: moves selected copy" "$(code -b "$J" -d '{"id":"'"$DUP_ID"'","path":"/dup-one.txt"}' "$B/api/duplicates/trash")" 200
+  chk "duplicates: another copy is intact" "$($C "$B/api/download?path=/dup-two.txt")" hello
+  DUP_TRASH=$($C "$B/api/trash" | python3 -c 'import json,sys; print(next((i["id"] for i in json.load(sys.stdin)["items"] if i["orig"]=="/dup-one.txt"),""))')
+  chk "duplicates: undo through Trash" "$(code -b "$J" -d '{"id":"'"$DUP_TRASH"'"}' "$B/api/trash/restore")" 200
+  chk "duplicates: content after restore" "$($C "$B/api/download?path=/dup-one.txt")" hello
+else
+  bad "duplicates: groups identical content" "no matching completed scan"
+fi
+for name in dup-one.txt dup-two.txt; do
+  $C -d '{"path":"/'"$name"'"}' "$B/api/delete" >/dev/null
+done
+$C -d '{}' "$B/api/trash/empty" >/dev/null
+
 # --- a new password signs other sessions out ---
 $C -X POST -d '{"name":"eve","password":"evepass123","quota_gb":1}' $B/api/users/add >/dev/null
 E1="$T/eve1"; E2="$T/eve2"

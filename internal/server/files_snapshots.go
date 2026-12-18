@@ -474,10 +474,8 @@ func (s *Server) snapshotRestore(w http.ResponseWriter, r *http.Request, u confi
 			continue
 		}
 		_ = os.Chtimes(tmp, time.Now(), time.Unix(0, e.MTime))
-		undo := s.saveVersion(root, abs)
-		if err := os.Rename(tmp, abs); err != nil {
+		if err := s.commitRestore(u.Name, root, tmp, abs); err != nil {
 			os.Remove(tmp)
-			undo()
 			failed++
 			continue
 		}

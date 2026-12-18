@@ -246,10 +246,8 @@ func (s *Server) versionRestore(w http.ResponseWriter, r *http.Request, u config
 		return
 	}
 	_ = os.Chtimes(tmp, time.Now(), fi.ModTime())
-	undo := s.saveVersion(root, abs)
-	if err := os.Rename(tmp, abs); err != nil {
+	if err := s.commitRestore(u.Name, root, tmp, abs); err != nil {
 		os.Remove(tmp)
-		undo()
 		jerr(w, 500, "couldn't restore that version")
 		return
 	}
