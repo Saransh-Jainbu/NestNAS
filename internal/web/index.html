@@ -2386,6 +2386,12 @@ async function tabDuplicates() {
         d.phase === "failed" ? d.error :
         d.phase === "ready" ? (d.groups.length ? `${d.groups.length} ${d.groups.length === 1 ? "group" : "groups"}. Potential savings after emptying Trash: ${fmt(d.groups.reduce((n, g) => n + g.size * (g.files.length - 1), 0))}.` : "No duplicates found.") :
         "Run a scan to check your files.";
+      if (d.phase === "ready" && d.truncated) {
+        const entryLimit = Number(d.entry_limit).toLocaleString();
+        status.textContent = d.groups.length
+          ? `Showing the first ${d.groups.length} ${d.groups.length === 1 ? "group" : "groups"}. Move some copies to Trash and scan again to see more. Scans check at most ${entryLimit} files and folders.`
+          : `No duplicates found in the entries checked. The scan is limited to ${entryLimit} files and folders.`;
+      }
       results.replaceChildren();
       if (scanning) timer = setTimeout(() => { if (m.isConnected) refresh(); }, 900);
       if (d.phase !== "ready") return;
@@ -2402,6 +2408,7 @@ async function tabDuplicates() {
             <span class="duplicate-path">${esc(f.path)}<br><small>${esc(new Date(f.modified * 1000).toLocaleString())}</small></span>
             <button class="ghost">Move to Trash</button>`;
           const move = row.querySelector("button");
+          move.setAttribute("aria-label", `Move ${f.path} to Trash`);
           move.onclick = guard(async () => {
             if (!confirm(`Move "${f.path}" to Trash? An identical copy will be kept. You can restore this file from Trash.`)) return;
             results.querySelectorAll("button").forEach(b => b.disabled = true);

@@ -397,19 +397,21 @@ an account's grants leaves the contents on disk. The separate administrator
 option to permanently delete a user's files still deletes that user's own
 data when selected.
 
-
 ## Find duplicate files
 
 Open **Duplicates** (under **More** on phones) and select **Scan for duplicates**.
 The scan compares file contents, not just names, and works on unlocked encrypted
 storage. It searches only your own active files. It skips Trash, versions,
-snapshots, symbolic links, and empty files. It stops rather than showing a
-partial result if it exceeds 50,000 entries, 256 duplicate file results, or
-two minutes. Only one scan runs at a time.
+snapshots, symbolic links, and empty files. It checks up to 100,000 files and
+folders and shows up to 256 matching files, largest first. If either limit
+cuts the results short, the dashboard labels them as partial. Move extra copies
+to Trash and scan again to see more. A scan that reaches its two-minute timeout
+does not show results. Only one scan runs at a time.
 
 Review the paths and use **Move to Trash** next to a copy you no longer need.
 NestNAS checks that a separate identical copy is still available before moving
-the selected file. If files change, start a new scan. You can restore moved
+the selected file. If files change, start a new scan. If checking takes too
+long, try the move again. You can restore moved
 files from **Trash**. Potential savings are estimates; items in Trash still
 count against your allowance until they are permanently removed.
 

@@ -16,7 +16,7 @@ import (
 	"github.com/Saransh-Jainbu/nestnas/internal/fsx"
 )
 
-const duplicateEntryLimit = 50000
+const duplicateEntryLimit = 100_000
 const duplicateResultLimit = 256
 
 var errDuplicateScanLimit = errors.New("too many files and folders to scan")
@@ -39,14 +39,10 @@ type duplicateCandidate struct {
 	info os.FileInfo
 }
 
-// scanDuplicates reads only the user's active tree. It never mutates files.
-func (s *Server) scanDuplicates(ctx context.Context, root string) ([]duplicateGroup, error) {
-	return s.scanDuplicateProgress(ctx, root, nil)
-}
-
-func (s *Server) scanDuplicateProgress(ctx context.Context, root string, progress *atomic.Int64) ([]duplicateGroup, error) {
+// scanDuplicateProgress reads only the user's active tree. It never mutates files.
+func (s *Server) scanDuplicateProgress(ctx context.Context, root string, progress *atomic.Int64, entryLimit int) ([]duplicateGroup, bool, error) {
 	bySize := map[int64][]duplicateCandidate{}
-	err := walkDuplicateEntries(ctx, root, func(rel string, d fs.DirEntry) error {
+	err := walkDuplicateEntries(ctx, root, entryLimit, func(rel string, d fs.DirEntry) error {
 		if progress != nil {
 			progress.Add(1)
 		}
@@ -71,22 +67,27 @@ func (s *Server) scanDuplicateProgress(ctx context.Context, root string, progres
 		}
 		return nil
 	})
-	if err != nil {
-		return nil, err
+	entryLimited := errors.Is(err, errDuplicateScanLimit)
+	if err != nil && !entryLimited {
+		return nil, false, err
 	}
 
-	groups := []duplicateGroup{}
-	results := 0
-	buf := make([]byte, 64*1024)
+	sizes := make([]int64, 0, len(bySize))
 	for size, candidates := range bySize {
-		if len(candidates) < 2 {
-			continue
+		if len(candidates) >= 2 {
+			sizes = append(sizes, size)
 		}
+	}
+	sort.Slice(sizes, func(i, j int) bool { return sizes[i] > sizes[j] })
+	groups := []duplicateGroup{}
+	buf := make([]byte, 64*1024)
+	for _, size := range sizes {
+		candidates := bySize[size]
 		matches := map[[sha256.Size]byte][]duplicateFile{}
 		seen := map[[2]uint64]bool{}
 		for _, c := range candidates {
 			if err := ctx.Err(); err != nil {
-				return nil, err
+				return nil, false, err
 			}
 			if key, ok := fileKey(c.info); ok {
 				// Names that point at the same inode do not account for separate copies.
@@ -97,33 +98,56 @@ func (s *Server) scanDuplicateProgress(ctx context.Context, root string, progres
 			}
 			sum, err := s.hashDuplicate(ctx, root, c, size, buf)
 			if err != nil {
-				return nil, err
+				return nil, false, err
 			}
 			matches[sum] = append(matches[sum], duplicateFile{c.rel, c.info.ModTime().Unix(), c.info})
 		}
+		start := len(groups)
 		for sum, files := range matches {
 			if len(files) > 1 {
 				sort.Slice(files, func(i, j int) bool { return files[i].Path < files[j].Path })
-				results += len(files)
-				if results > duplicateResultLimit {
-					return nil, errDuplicateScanLimit
-				}
 				groups = append(groups, duplicateGroup{size, files, sum})
 			}
 		}
-	}
-	sort.Slice(groups, func(i, j int) bool {
-		if groups[i].Size != groups[j].Size {
-			return groups[i].Size > groups[j].Size
+		sameSize := groups[start:]
+		sort.Slice(sameSize, func(i, j int) bool {
+			return sameSize[i].Files[0].Path < sameSize[j].Files[0].Path
+		})
+		if err := ctx.Err(); err != nil {
+			return nil, false, err
 		}
-		return groups[i].Files[0].Path < groups[j].Files[0].Path
-	})
-	return groups, ctx.Err()
+		var resultLimited bool
+		groups, resultLimited = capDuplicateGroups(groups)
+		if resultLimited {
+			return groups, true, nil
+		}
+	}
+	if err := ctx.Err(); err != nil {
+		return nil, false, err
+	}
+	return groups, entryLimited, nil
+}
+
+// Results are already ordered largest first. Never expose a group without a
+// separate keeper, even when the file budget falls in the middle of a group.
+func capDuplicateGroups(groups []duplicateGroup) ([]duplicateGroup, bool) {
+	remaining := duplicateResultLimit
+	for i, group := range groups {
+		if len(group.Files) > remaining {
+			if remaining >= 2 {
+				groups[i].Files = group.Files[:remaining:remaining]
+				i++
+			}
+			return groups[:i], true
+		}
+		remaining -= len(group.Files)
+	}
+	return groups, false
 }
 
 // Open one directory at a time and read entries in small batches. Neither a
 // deep tree nor a single huge directory requires opening or loading it all.
-func walkDuplicateEntries(ctx context.Context, root string, visit func(string, fs.DirEntry) error) error {
+func walkDuplicateEntries(ctx context.Context, root string, entryLimit int, visit func(string, fs.DirEntry) error) error {
 	jail, err := os.OpenRoot(root)
 	if err != nil {
 		return err
@@ -151,7 +175,7 @@ func walkDuplicateEntries(ctx context.Context, root string, visit func(string, f
 				batch, readErr := d.ReadDir(128)
 				for _, entry := range batch {
 					entries++
-					if entries > duplicateEntryLimit {
+					if entries > entryLimit {
 						return errDuplicateScanLimit
 					}
 					name := entry.Name()

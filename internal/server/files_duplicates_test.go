@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -40,7 +41,7 @@ func TestScanDuplicatesGroupsByContent(t *testing.T) {
 	if err := os.Symlink(copyPath, filepath.Join(root, "linked.txt")); err != nil {
 		t.Log("symlink fixture unavailable:", err)
 	}
-	groups, err := s.scanDuplicates(context.Background(), root)
+	groups, _, err := s.scanDuplicateProgress(context.Background(), root, nil, duplicateEntryLimit)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -83,7 +84,7 @@ func TestScanDuplicatesAcrossEncryptionConversion(t *testing.T) {
 	if err != nil || fi.Size() <= 4 {
 		t.Fatalf("fixture was not encrypted: %v, %v", fi, err)
 	}
-	groups, err := s.scanDuplicates(context.Background(), root)
+	groups, _, err := s.scanDuplicateProgress(context.Background(), root, nil, duplicateEntryLimit)
 	if err != nil || len(groups) != 1 || groups[0].Size != 4 || len(groups[0].Files) != 2 {
 		t.Fatalf("encrypted and plaintext copies did not group: %+v: %v", groups, err)
 	}
@@ -93,8 +94,86 @@ func TestScanDuplicatesCancellation(t *testing.T) {
 	s := newTestServer(t, t.TempDir())
 	ctx, cancel := context.WithCancel(context.Background())
 	cancel()
-	if groups, err := s.scanDuplicates(ctx, t.TempDir()); groups != nil || !errors.Is(err, context.Canceled) {
+	if groups, _, err := s.scanDuplicateProgress(ctx, t.TempDir(), nil, duplicateEntryLimit); groups != nil || !errors.Is(err, context.Canceled) {
 		t.Fatalf("got %+v, %v; want cancellation without results", groups, err)
+	}
+}
+
+func TestScanDuplicatesRetainsResultsAtEntryLimit(t *testing.T) {
+	s := newTestServer(t, t.TempDir())
+	root := filepath.Join(s.st.StoragePath(), "users", "admin")
+	for _, name := range []string{"a", "b", "c"} {
+		saveDuplicateFixture(t, root, name, "same")
+	}
+	for _, limit := range []int{2, 3} {
+		groups, truncated, err := s.scanDuplicateProgress(context.Background(), root, nil, limit)
+		if err != nil || truncated != (limit == 2) || len(groups) != 1 || len(groups[0].Files) != limit {
+			t.Fatalf("limit %d: groups=%+v truncated=%t err=%v", limit, groups, truncated, err)
+		}
+	}
+}
+
+func TestDuplicateScanReturnsLargestGroupsWhenTruncated(t *testing.T) {
+	s := newTestServer(t, t.TempDir())
+	root := filepath.Join(s.st.StoragePath(), "users", "admin")
+	cookie := duplicateLogin(t, s, "admin")
+	for size := 1; size <= 129; size++ {
+		for _, copy := range []string{"a", "b"} {
+			saveDuplicateFixture(t, root, fmt.Sprintf("%03d-%s", size, copy), strings.Repeat("x", size))
+		}
+	}
+	if w := duplicateRequest(s, "POST", "/api/duplicates", "{}", cookie, ""); w.Code != http.StatusOK {
+		t.Fatalf("start: %d %s", w.Code, w.Body)
+	}
+	for until := time.Now().Add(5 * time.Second); time.Now().Before(until); {
+		w := duplicateRequest(s, "GET", "/api/duplicates", "", cookie, "")
+		var status struct {
+			Phase     string
+			Groups    []duplicateGroup
+			Truncated bool
+		}
+		if err := json.Unmarshal(w.Body.Bytes(), &status); err != nil || w.Code != http.StatusOK {
+			t.Fatalf("status: %d %s", w.Code, w.Body)
+		}
+		switch status.Phase {
+		case "ready":
+			if !status.Truncated || len(status.Groups) != 128 {
+				t.Fatalf("expected a truncated batch of 128 pairs; got %d groups, truncated=%t", len(status.Groups), status.Truncated)
+			}
+			for i, group := range status.Groups {
+				if group.Size != int64(129-i) || len(group.Files) != 2 {
+					t.Fatalf("group %d: size %d, files %d", i, group.Size, len(group.Files))
+				}
+			}
+			return
+		case "scanning":
+			time.Sleep(10 * time.Millisecond)
+		default:
+			t.Fatalf("scan failed: %s", w.Body)
+		}
+	}
+	t.Fatal("scan did not finish")
+}
+
+func TestCapDuplicateGroupsNeverLeavesSingleton(t *testing.T) {
+	for _, first := range []int{254, 255, 256, 257} {
+		groups, truncated := capDuplicateGroups([]duplicateGroup{
+			{Files: make([]duplicateFile, first)}, {Files: make([]duplicateFile, 4)},
+		})
+		want := []int{first}
+		if first == 254 {
+			want = append(want, 2)
+		}
+		if first == 257 {
+			want[0] = 256
+		}
+		got := make([]int, 0, len(groups))
+		for _, group := range groups {
+			got = append(got, len(group.Files))
+		}
+		if !truncated || !reflect.DeepEqual(got, want) {
+			t.Fatalf("first group of %d: got %v, truncated=%t; want %v", first, got, truncated, want)
+		}
 	}
 }
 
@@ -253,5 +332,32 @@ func TestDuplicateTrashRejectsStaleKeeper(t *testing.T) {
 	}
 	if got, err := os.ReadFile(a); err != nil || string(got) != "same" {
 		t.Fatalf("moved the last copy: %q %v", got, err)
+	}
+}
+
+func TestDuplicateTrashTimeoutDoesNotMoveEitherFile(t *testing.T) {
+	s := newTestServer(t, t.TempDir())
+	root := filepath.Join(s.st.StoragePath(), "users", "admin")
+	a := saveDuplicateFixture(t, root, "a.txt", "same")
+	b := saveDuplicateFixture(t, root, "b.txt", "same")
+	cookie := duplicateLogin(t, s, "admin")
+	id := waitDuplicateScan(t, s, cookie)
+	body := `{"id":"` + id + `","path":"/a.txt"}`
+	ctx, cancel := context.WithDeadline(context.Background(), time.Now().Add(-time.Second))
+	defer cancel()
+	req := httptest.NewRequest("POST", "http://127.0.0.1/api/duplicates/trash", strings.NewReader(body)).WithContext(ctx)
+	req.AddCookie(cookie)
+	w := httptest.NewRecorder()
+	s.Handler().ServeHTTP(w, req)
+	if w.Code != http.StatusRequestTimeout || !strings.Contains(w.Body.String(), "Checking took too long") {
+		t.Fatalf("timeout returned %d %s", w.Code, w.Body)
+	}
+	for _, path := range []string{a, b} {
+		if got, err := os.ReadFile(path); err != nil || string(got) != "same" {
+			t.Fatalf("timeout changed %q: %q, %v", path, got, err)
+		}
+	}
+	if w := duplicateRequest(s, "POST", "/api/duplicates/trash", body, cookie, ""); w.Code != http.StatusOK {
+		t.Fatalf("retry returned %d %s", w.Code, w.Body)
 	}
 }

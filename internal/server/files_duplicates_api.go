@@ -16,8 +16,9 @@ import (
 )
 
 const (
-	duplicateLifetime = 10 * time.Minute
-	duplicateMaxJobs  = 8
+	duplicateLifetime    = 10 * time.Minute
+	duplicateMaxJobs     = 8
+	duplicateMoveTimeout = 5 * time.Minute
 )
 
 type duplicateJobs struct {
@@ -33,6 +34,7 @@ type duplicateJob struct {
 	cancel         context.CancelFunc
 	phase, message string
 	groups         []duplicateGroup
+	truncated      bool
 	checked        atomic.Int64
 	expires        time.Time
 }
@@ -113,12 +115,12 @@ func (s *Server) writeDuplicateJob(w http.ResponseWriter, job *duplicateJob) {
 		jsonOut(w, 200, map[string]any{"phase": "idle", "groups": []duplicateGroup{}})
 		return
 	}
-	jsonOut(w, 200, map[string]any{"id": job.id, "phase": job.phase, "checked": job.checked.Load(), "error": job.message, "groups": job.groups})
+	jsonOut(w, 200, map[string]any{"id": job.id, "phase": job.phase, "checked": job.checked.Load(), "error": job.message, "groups": job.groups, "truncated": job.truncated, "entry_limit": duplicateEntryLimit})
 }
 
 func (s *Server) runDuplicateJob(ctx context.Context, job *duplicateJob) {
 	defer job.cancel()
-	groups, err := s.scanDuplicateProgress(ctx, job.root, &job.checked)
+	groups, truncated, err := s.scanDuplicateProgress(ctx, job.root, &job.checked, duplicateEntryLimit)
 	live, signed := s.st.User(job.owner.Name)
 	root, info, available := s.duplicateRoot(job.owner)
 	jobs := &s.duplicates
@@ -134,9 +136,7 @@ func (s *Server) runDuplicateJob(ctx context.Context, job *duplicateJob) {
 	case err == nil:
 		job.phase = "ready"
 		job.groups = groups
-	case errors.Is(err, errDuplicateScanLimit):
-		job.phase = "failed"
-		job.message = "Too many files or duplicate results to show safely."
+		job.truncated = truncated
 	default:
 		job.phase = "failed"
 		job.message = "The scan could not finish. Check that storage is connected and files are not changing, then try again."
@@ -193,12 +193,16 @@ func (s *Server) duplicateTrash(w http.ResponseWriter, r *http.Request, u config
 		stale()
 		return
 	}
-	ctx, cancel := context.WithTimeout(r.Context(), 30*time.Second)
+	ctx, cancel := context.WithTimeout(r.Context(), duplicateMoveTimeout)
 	defer cancel()
 	buf := make([]byte, 64*1024)
 	for _, f := range []duplicateFile{file, keeper} {
 		sum, err := s.hashDuplicate(ctx, root, duplicateCandidate{f.Path, f.info}, group.Size, buf)
-		if err != nil || sum != group.sum {
+		if err != nil {
+			writeDuplicateCheckError(w, err)
+			return
+		}
+		if sum != group.sum {
 			stale()
 			return
 		}
@@ -216,7 +220,11 @@ func (s *Server) duplicateTrash(w http.ResponseWriter, r *http.Request, u config
 	defer jobs.Unlock()
 	live, signed := s.currentUser(r)
 	currentRoot, info, available := s.duplicateRoot(u)
-	if ctx.Err() != nil || !signed || live.Name != u.Name || jobs.jobs[u.Name] != job ||
+	if err := ctx.Err(); err != nil {
+		writeDuplicateCheckError(w, err)
+		return
+	}
+	if !signed || live.Name != u.Name || jobs.jobs[u.Name] != job ||
 		time.Now().After(job.expires) || !available || currentRoot != root || !os.SameFile(info, job.rootInfo) {
 		stale()
 		return
@@ -252,6 +260,19 @@ func (s *Server) duplicateTrash(w http.ResponseWriter, r *http.Request, u config
 		job.groups[index].Files = files
 	}
 	jsonOut(w, 200, map[string]bool{"ok": true})
+}
+
+func writeDuplicateCheckError(w http.ResponseWriter, err error) {
+	switch {
+	case errors.Is(err, context.DeadlineExceeded):
+		jerr(w, http.StatusRequestTimeout, "Checking took too long. Try again; nothing was moved.")
+	case errors.Is(err, context.Canceled):
+		jerr(w, http.StatusRequestTimeout, "Checking was canceled. Nothing was moved.")
+	case errors.Is(err, errDuplicateFileChanged), errors.Is(err, os.ErrNotExist):
+		jerr(w, http.StatusConflict, "A copy changed or is no longer available. Scan again; nothing was moved.")
+	default:
+		jerr(w, http.StatusInternalServerError, "A copy could not be read. Check that storage is available and try again; nothing was moved.")
+	}
 }
 
 // Do not follow aliases discovered after the scan, even within the user's root.
