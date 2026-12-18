@@ -64,13 +64,13 @@ serve_help_output=$("$BIN" serve -h 2>&1)
 serve_help_status=$?
 chk "serve -h exits successfully" "$serve_help_status" 0
 chk "serve -h shows server options" "$(printf '%s\n' "$serve_help_output" | grep -c 'Usage of serve')" 1
-chk "serve -h shows port option" "$(printf '%s\n' "$serve_help_output" | grep -c '\-port')" 1
+chk "serve -h shows port option" "$(printf '%s\n' "$serve_help_output" | grep -c '^[[:space:]]*-port')" 1
 
 # Unknown command
 unknown_output=$("$BIN" unknown-command 2>&1)
 unknown_status=$?
 chk "unknown command exits with code 2" "$unknown_status" 2
-chk "unknown command displays usage" "$(printf '%s\n' "$unknown_output" | grep -ci 'usage: nestnas')" 1
+chk "unknown command displays full help" "$([ "$unknown_output" = "$help_output" ] && echo yes || echo no)" yes
 
 C="curl -s -b $J -c $J"
 
