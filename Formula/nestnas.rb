@@ -5,23 +5,23 @@ class Nestnas < Formula
 
   on_macos do
     on_arm do
-      url "https://github.com/Saransh-Jainbu/NestNAS/releases/download/v0.14.0/nestnas-macos-arm64"
-      sha256 "3edcb8d62f9eaf912d01558ce458aec1a0054a201b774c2a875040add1261244"
+      url "https://github.com/Saransh-Jainbu/NestNAS/releases/download/v0.15.0/nestnas-macos-arm64"
+      sha256 "e47a5d54e60c499fd129bc17a6022b94209d2f318348f5258f302d57efb385c4"
     end
     on_intel do
-      url "https://github.com/Saransh-Jainbu/NestNAS/releases/download/v0.14.0/nestnas-macos-amd64"
-      sha256 "80ec71daa13e7d0421226e4871cc0e9d6cfe1f7a6d0828b7e162d2a1789b4cf0"
+      url "https://github.com/Saransh-Jainbu/NestNAS/releases/download/v0.15.0/nestnas-macos-amd64"
+      sha256 "cc5c53e64ada734590528135f6c0d932105d6c350e461c9509c13921eec1a4ec"
     end
   end
 
   on_linux do
     on_arm do
-      url "https://github.com/Saransh-Jainbu/NestNAS/releases/download/v0.14.0/nestnas-linux-arm64"
-      sha256 "d7b0fc3ecc5761ce63b17772048b8346cc56dc19342af1f96b1f0a9cc57d3a49"
+      url "https://github.com/Saransh-Jainbu/NestNAS/releases/download/v0.15.0/nestnas-linux-arm64"
+      sha256 "41963c8b389f7c39261201c6a934839402a59c7e66864a55c12e44976cdd879e"
     end
     on_intel do
-      url "https://github.com/Saransh-Jainbu/NestNAS/releases/download/v0.14.0/nestnas-linux-amd64"
-      sha256 "b412c06a4c5eb5fab37c85bf1a2d97394ed04a71244d8fa026e948f3c4c3be91"
+      url "https://github.com/Saransh-Jainbu/NestNAS/releases/download/v0.15.0/nestnas-linux-amd64"
+      sha256 "924be14a7db04fbe2a829960cbfd175120971a6ea6433713298a1318068f04e5"
     end
   end
 
