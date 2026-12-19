@@ -1,28 +1,28 @@
 class Nestnas < Formula
   desc "Self-hosted NAS and private cloud in one program"
   homepage "https://github.com/Saransh-Jainbu/NestNAS"
-  version "0.12.0"
+  version "0.14.0"
   license "MIT"
 
   on_macos do
     on_arm do
-      url "https://github.com/Saransh-Jainbu/NestNAS/releases/download/v0.12.0/nestnas-macos-arm64"
-      sha256 "863edf81c6ab447e3497a307cc613e265ca0d3f5009e83ba01b3d0f649dab3fc"
+      url "https://github.com/Saransh-Jainbu/NestNAS/releases/download/v0.14.0/nestnas-macos-arm64"
+      sha256 "3edcb8d62f9eaf912d01558ce458aec1a0054a201b774c2a875040add1261244"
     end
     on_intel do
-      url "https://github.com/Saransh-Jainbu/NestNAS/releases/download/v0.12.0/nestnas-macos-amd64"
-      sha256 "e51379fbf077c1e41672e71ae1088fc0cef537af599db439193e1603537291ed"
+      url "https://github.com/Saransh-Jainbu/NestNAS/releases/download/v0.14.0/nestnas-macos-amd64"
+      sha256 "80ec71daa13e7d0421226e4871cc0e9d6cfe1f7a6d0828b7e162d2a1789b4cf0"
     end
   end
 
   on_linux do
     on_arm do
-      url "https://github.com/Saransh-Jainbu/NestNAS/releases/download/v0.12.0/nestnas-linux-arm64"
-      sha256 "72a79fd3df984c76e4f5bfd718fce403d8de7b458aa76f859c1b4d222db4587e"
+      url "https://github.com/Saransh-Jainbu/NestNAS/releases/download/v0.14.0/nestnas-linux-arm64"
+      sha256 "d7b0fc3ecc5761ce63b17772048b8346cc56dc19342af1f96b1f0a9cc57d3a49"
     end
     on_intel do
-      url "https://github.com/Saransh-Jainbu/NestNAS/releases/download/v0.12.0/nestnas-linux-amd64"
-      sha256 "149baadc2685efacc9b4e892e95803811063cdfdfc89a5121bd7d49cada72aaa"
+      url "https://github.com/Saransh-Jainbu/NestNAS/releases/download/v0.14.0/nestnas-linux-amd64"
+      sha256 "b412c06a4c5eb5fab37c85bf1a2d97394ed04a71244d8fa026e948f3c4c3be91"
     end
   end
 
