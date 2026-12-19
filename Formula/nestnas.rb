@@ -1,7 +1,6 @@
 class Nestnas < Formula
   desc "Self-hosted NAS and private cloud in one program"
   homepage "https://github.com/Saransh-Jainbu/NestNAS"
-  version "0.14.0"
   license "MIT"
 
   on_macos do
