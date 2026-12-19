@@ -43,7 +43,13 @@ func alreadyBackedUp(fi os.FileInfo, plainSize, size, mtime int64) bool {
 	if !fi.Mode().IsRegular() || plainSize != size {
 		return false
 	}
-	return !saneMtime(mtime) || fi.ModTime().Unix() == mtime
+	if !saneMtime(mtime) {
+		return true
+	}
+	// FAT32 keeps times in steps of two seconds, so an exact match would never come for half of
+	// the files there, and each backup run would save them again.
+	diff := fi.ModTime().Unix() - mtime
+	return diff >= -2 && diff <= 2
 }
 
 // backupPresent reports whether the offered file is already stored at abs or

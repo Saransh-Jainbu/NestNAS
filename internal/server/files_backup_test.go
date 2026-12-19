@@ -150,3 +150,32 @@ func TestBackupCheckUploadCheckEditedFile(t *testing.T) {
 		t.Fatalf("far-future re-upload should be skipped, got %v", out)
 	}
 }
+
+// FAT32 keeps times in steps of two seconds. A photo taken at an odd second must still count as
+// backed up there, or every backup run would save another copy of it.
+func TestBackupOnDriveWithCoarseTimes(t *testing.T) {
+	s := newTestServer(t, t.TempDir())
+	do := signedIn(t, s)
+	root, err := s.userRoot("admin")
+	if err != nil {
+		t.Fatal(err)
+	}
+	const taken = 1700000001 // odd
+	url := fmt.Sprintf("/api/upload?path=/backup&name=photo.jpg&backup=1&mtime=%d", taken)
+	for run := 1; run <= 3; run++ {
+		if w := do("PUT", url, "a photo"); w.Code != http.StatusOK {
+			t.Fatalf("run %d: %d %s", run, w.Code, w.Body)
+		}
+		des, err := os.ReadDir(filepath.Join(root, "backup"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if len(des) != 1 {
+			t.Fatalf("run %d: %d copies of one unchanged photo", run, len(des))
+		}
+		stored := time.Unix(taken-1, 0) // what the drive keeps
+		if err := os.Chtimes(filepath.Join(root, "backup", "photo.jpg"), stored, stored); err != nil {
+			t.Fatal(err)
+		}
+	}
+}
