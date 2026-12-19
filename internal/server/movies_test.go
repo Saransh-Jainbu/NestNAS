@@ -133,6 +133,12 @@ func TestProbeDurationIgnoresSubtitles(t *testing.T) {
 	if info, _ = parseProbe([]byte(`{"format":{"duration":"90.0"},"streams":[{"codec_type":"video","codec_name":"h264"}]}`)); info.Duration != 90 {
 		t.Errorf("unknown track length: %v, want the file's", info.Duration)
 	}
+	// No container duration ("N/A" or missing): the picture and sound tracks still know it.
+	for _, format := range []string{`{}`, `{"duration":"N/A"}`} {
+		if info, err = parseProbe([]byte(`{"format":` + format + `,"streams":[{"codec_type":"video","codec_name":"h264","tags":{"DURATION":"00:00:40.000000000"}}]}`)); err != nil || info.Duration != 40 {
+			t.Errorf("container duration %s: %v, %v; want the track's 40", format, info.Duration, err)
+		}
+	}
 }
 
 func TestSplitFragments(t *testing.T) {

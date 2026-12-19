@@ -378,8 +378,9 @@ func parseProbe(b []byte) (movieInfo, error) {
 		}
 	}
 	// The file's own length is its longest track, and a subtitle that runs past the picture
-	// would leave the player waiting for video that does not exist.
-	if videoKnown && longest < info.Duration {
+	// would leave the player waiting for video that does not exist. A container with no
+	// duration at all ("N/A" or a missing field) is as wrong as a too-long one.
+	if videoKnown && (info.Duration <= 0 || longest < info.Duration) {
 		info.Duration = longest
 	}
 	return info, nil
