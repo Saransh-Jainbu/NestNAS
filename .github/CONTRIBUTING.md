@@ -4,6 +4,8 @@ Thanks for helping! NestNAS's promise is **"anyone can turn a laptop into a NAS"
 
 Read [`AGENTS.md`](../AGENTS.md) before changing server code: it lists the hard constraints (standard library only, no frontend build for the dashboard) and the security rules every change must keep.
 
+For dashboard UI changes, read the [dashboard design guide](../docs/DESIGN.md) for colour tokens, typography, spacing and reusable components.
+
 ## Setup
 
 You need:
