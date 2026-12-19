@@ -53,6 +53,20 @@ Get the file for your device from the [latest release](https://github.com/Sarans
 
 Linux builds are fully static and run on any distribution. Phones and tablets don't run NestNAS; they connect to it through the browser or the [Android app](#android-app).
 
+### Homebrew
+
+On macOS and Linux with a 64-bit Intel/AMD or ARM processor, tap the NestNAS repository by URL and install the formula:
+
+```bash
+brew tap saransh-jainbu/nestnas https://github.com/Saransh-Jainbu/NestNAS.git
+brew install saransh-jainbu/nestnas/nestnas
+nestnas version
+```
+
+The formula verifies the checksum of the matching release binary. Installation does not start a service. To opt into autostart with the existing per-user service setup, run `nestnas service install`, then finish setup on that computer at `http://localhost:8080`. After an upgrade, `brew cleanup` can remove the old version that autostart still points to. If that happens, NestNAS will not start automatically until you run `nestnas service install` again. To avoid this, rerun `nestnas service install` after upgrading if you use autostart.
+
+The formula lives in this repository for now. When a new release is published, update the formula manually in a separate PR: bump the version and all four download URLs and SHA-256 checksums together, then verify the updated formula with Homebrew.
+
 ### Docker
 
 For a Linux computer or a Raspberry Pi that already runs Docker. The image works on Intel/AMD, 64-bit ARM and 32-bit ARM, and it runs as a normal user, not root. It uses host networking, so Docker Desktop on Windows and Mac is not supported yet (see [Known limitations](#known-limitations)).
