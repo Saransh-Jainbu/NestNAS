@@ -185,6 +185,8 @@ func TestHashDuplicateRejectsReplacedFile(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	// On Windows, SameFile loads the original file ID from its path lazily.
+	_ = os.SameFile(fi, fi)
 	if err := os.Rename(name, filepath.Join(root, "original")); err != nil {
 		t.Fatal(err)
 	}
