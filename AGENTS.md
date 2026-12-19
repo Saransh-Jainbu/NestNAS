@@ -14,7 +14,7 @@ make test      # go vet + go test
 make lint      # golangci-lint (.golangci.yml) for Linux, Windows and macOS
 make smoke     # end-to-end tests (scripts/smoke.sh): runs a real server TWICE, plain and SMOKE_ENCRYPT=1
 make dist      # cross-compile + SHA256SUMS
-make desktop   # native window (needs libgtk-3-dev libwebkit2gtk-4.0-dev)
+make desktop   # native window (needs libgtk-3-dev libwebkit2gtk-4.1-dev)
 ```
 
 Run `make test && make smoke` before saying anything works. Both must pass. Also check cross-compiles, since Unix-only calls (e.g. `syscall.Stat_t`) silently break Windows and no test notices:
@@ -57,7 +57,8 @@ internal/
     server.go             Server struct, routes, middleware, JSON helpers
     auth.go               sessions, setup, login, /api/me, password
     users.go              user accounts and quotas (admin)
-    system.go             addresses and the Connect & security tab data
+    system.go             the Connect & security tab data
+    connect.go            which address to show first, firewall hint, which devices got through
     about.go              About NestNAS, check for and install updates
     static.go             fonts, icons, web-app manifest
     files*.go             file manager: list/upload/download, move, trash, versions,
@@ -105,7 +106,7 @@ New server code goes in the file whose prefix matches its area; start a new pref
 ## Hard constraints
 
 - **Go 1.27** (`go.mod` says 1.27.5; CI and releases build with that version). Keep it on a supported Go release (the newest two get security fixes): releases ship Go's own TLS and HTTP code, so an old toolchain means unpatched downloads.
-- **Stdlib only in the root module.** Zero dependencies is a feature (tiny audit surface, trivial builds). The native desktop app lives in its own module `desktop/` (Wails v2.17, WebKitGTK 4.0 on Linux) and imports the core only through the public `pkg/app` package; `internal/` stays private. Never add Wails or other dependencies to the root `go.mod`.
+- **Stdlib only in the root module.** Zero dependencies is a feature (tiny audit surface, trivial builds). The native desktop app lives in its own module `desktop/` (Wails v2.17, WebKitGTK 4.1 on Linux, build tag `webkit2_41`) and imports the core only through the public `pkg/app` package; `internal/` stays private. Never add Wails or other dependencies to the root `go.mod`.
 - **No separate frontend build.** The dashboard UI stays vanilla JS in `internal/web/index.html`. No npm, no bundler. (npm is used only by the website in `site/` and by the browser checks in `tests/ui/`, which are test tooling and ship nothing.)
 - **Beginner-first.** Any new feature must be usable from the web UI. Error messages are plain English, not Go errors.
 - Cross-platform: `GOOS=windows`/`darwin` must still compile (use build tags like `storage_disk_unix.go`/`storage_disk_windows.go`). Building macOS arm64 can fail on very old local Go toolchains; rely on CI for that target.
@@ -162,6 +163,15 @@ New server code goes in the file whose prefix matches its area; start a new pref
 - `/api/move` renames inside one user's folder: never overwrite (a taken name gets " (2)"), refuse moving a folder into itself, and carry share links (`MoveSharePaths`) and file versions (`moveVersionHistory`) along.
 - Changing the storage location copies **only NestNAS's own entries** (`users`, `.nestnas-id`, `.nestnas-vault`), never other files in the same folder, keeps hard links where the drive allows (`fileKey`), verifies file count and bytes, then switches the config. While it runs `isMoving()` makes `storageOK()` false (without the relocation scan) and file API calls answer 503 with `storageMovingMsg`; uploads are counted in `activeWrites` and the move waits for them. The old copy is deleted only when asked, and only those entries.
 - Removed on purpose (don't bring back without a real need and tests): one-click Docker apps (untested, and Vaultwarden needs HTTPS) and public `/sites/` hosting.
+
+## First run (`viewSetup`, `viewConnect` in index.html, `connect.go`, `internal/cli/browser.go`)
+
+- Setup is three short steps, then the recovery key (if encrypted), then `viewConnect`: QR codes for one kind of device at a time, with a live "connected" line from `/api/devices`. `tests/ui/check.js` walks through it; keep that passing, including its accessibility checks.
+- The first address in `urls` goes into the QR codes, so its order matters: `reachableIPs` puts the home network before virtual adapters, VPNs and Tailscale.
+- `/api/devices` is polled every few seconds. It must not run commands or scan the drive.
+- `openBrowser` runs only on first start from a terminal with a screen, never for a service or over SSH.
+- Connection help lives in one place, `connectHelp()`; the guide has the same list.
+- Desktop app: closing the window asks before stopping a server it started itself. Logging out (SIGTERM) must never ask.
 
 ## Network tab (`network.go`)
 

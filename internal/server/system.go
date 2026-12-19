@@ -4,6 +4,7 @@ import (
 	"net"
 	"net/http"
 	"os"
+	"runtime"
 
 	"github.com/Saransh-Jainbu/nestnas/internal/config"
 )
@@ -12,18 +13,12 @@ import (
 
 func LANURLs(port int) []string { return LANURLsScheme("http", port) }
 
-// LANURLsScheme lists the addresses other devices on the network can use.
+// LANURLsScheme lists the addresses other devices on the network can use, the most useful one
+// first: the dashboard puts that one in the QR code.
 func LANURLsScheme(scheme string, port int) []string {
-	var out []string
-	addrs, _ := net.InterfaceAddrs()
-	for _, a := range addrs {
-		ipn, ok := a.(*net.IPNet)
-		if !ok || ipn.IP.IsLoopback() || ipn.IP.To4() == nil {
-			continue
-		}
-		if ipn.IP.IsPrivate() || ipn.IP.IsGlobalUnicast() {
-			out = append(out, scheme+"://"+net.JoinHostPort(ipn.IP.String(), itoa(port)))
-		}
+	out := []string{}
+	for _, ip := range reachableIPs(localIfaces(), outgoingIP()) {
+		out = append(out, scheme+"://"+net.JoinHostPort(ip, itoa(port)))
 	}
 	return out
 }
@@ -62,6 +57,8 @@ func (s *Server) system(w http.ResponseWriter, r *http.Request, u config.User) {
 		"allotted":     allotted,
 		"remote":       remoteStatus(),
 		"trusted":      s.trustedStatus(),
+		"os":           runtime.GOOS,
+		"firewall":     firewallName(),
 	})
 }
 

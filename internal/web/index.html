@@ -169,7 +169,7 @@ main>*:nth-child(2){animation-delay:.05s}main>*:nth-child(3){animation-delay:.1s
 .who .nm{font-size:13px;color:var(--mute)}
 /* Desktop: a sidebar with labelled sections, so the page uses the full screen width */
 @media (min-width:901px){
-  body{padding-left:248px}
+  body{padding-left:248px}body:has(.auth){padding-left:0}
   .top{backdrop-filter:none;-webkit-backdrop-filter:none;position:fixed;left:0;top:0;bottom:0;max-width:none;width:248px;margin:0;flex-direction:column;align-items:stretch;gap:6px;padding:22px 14px 16px;border-radius:0;border-width:0 1px 0 0;box-shadow:none;background:var(--panel)}
   .top .brand{padding:0 10px 18px;font-size:21px}
   .top nav{flex-direction:column;justify-content:flex-start;gap:3px;flex:1}
@@ -494,6 +494,28 @@ main>*{animation:none}
 .qr .qrimg{flex:none;width:176px;height:176px;background:#fff;border-radius:10px;padding:6px;box-sizing:border-box}
 .qr div{display:flex;flex-direction:column;gap:6px;min-width:0}.qr span{font-size:13px;color:var(--mute)}.qr.wide{grid-column:1/-1}.qr span a{color:var(--accent)}.qr code{font-size:12px;word-break:break-all}
 @media (max-width:560px){.qr{flex-direction:column;align-items:center;text-align:center}}
+/* first run and "connect a device" */
+.auth-in.wide{width:min(820px,100%)}.auth h2{font:600 18px/1.3 var(--sans);margin:0 0 4px}.auth h2:focus{outline:none}
+.steps{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;list-style:none;padding:0;margin:14px 0 24px}
+.steps li{border-top:3px solid var(--line);padding-top:8px;font:500 13px/1.3 var(--sans);color:var(--mute)}
+.steps .on{border-color:var(--accent);color:var(--text)}.steps .done{border-color:var(--accent)}
+.stepnav{display:flex;gap:10px;margin-top:14px}.stepnav button{min-height:48px;font-size:16px}.stepnav button[type=submit]{flex:1}
+.secret{position:relative}.secret input{padding-right:54px}.secret .ib{position:absolute;right:2px;top:50%;margin-top:-22px;width:44px;height:44px}.secret .ib.on{color:var(--accent)}
+.picks{display:grid;gap:10px;margin:14px 0}
+.pick{display:flex;gap:12px;align-items:center;margin:0;padding:14px;border:1px solid var(--line);border-radius:12px;cursor:pointer;color:var(--text)}
+.pick:hover{border-color:var(--accent-bd)}.pick:has(input:checked){border-color:var(--accent);background:var(--tint)}.pick:has(input:focus-visible){outline:2px solid var(--accent);outline-offset:2px}
+.pick input{position:absolute;opacity:0;width:1px;height:1px;padding:0}
+.pi{flex:none;color:var(--accent);display:grid}.pi .ic{width:22px;height:22px}
+.pt{display:grid;gap:3px;min-width:0}.pt b{font:600 15px/1.35 var(--sans)}.pt small{font:400 13px/1.45 var(--sans);color:var(--mute);overflow-wrap:anywhere}
+.kinds{display:flex;width:100%;margin:16px 0;border-radius:12px;gap:3px}.kinds button{flex:1;min-height:44px;border-radius:9px}
+.qrs.one{grid-template-columns:1fr}.qrs.one .qr{text-align:left;align-items:stretch}.qrs.one .qr>div{width:100%}.qrs.one .cmdrow{margin:4px 0 0;align-items:stretch}
+@media (min-width:521px){.qrs.one .cmdrow{flex-direction:row}}
+#trouble{margin-bottom:18px}
+.wait{display:flex;align-items:center;gap:10px;margin:18px 0 14px;padding:12px 14px;border:1px solid var(--line);border-radius:12px;color:var(--mute);font-size:14px}
+.wait i{flex:none;width:9px;height:9px;border-radius:50%;background:var(--accent)}.wait.ok{color:var(--ok);border-color:var(--ok-bd);background:var(--ok-tint)}
+@media (prefers-reduced-motion:no-preference){.wait i{animation:waitdot 1.4s ease-in-out infinite}}@keyframes waitdot{50%{opacity:.25}}
+.help{padding-left:20px;margin:12px 0 0;display:grid;gap:10px}.help pre{margin:6px 0 0;white-space:pre-wrap;word-break:break-word}
+.empty .ea{display:flex;gap:8px;flex-wrap:wrap;justify-content:center;margin-top:14px}
 .share-dialog{width:min(420px,92vw);margin:auto;padding:24px;border-radius:20px;background:var(--panel);color:inherit;border:1px solid var(--line);overflow-wrap:anywhere}
 .share-dialog::backdrop{background:rgba(0,0,0,.55)}
 .share-dialog select{display:block;width:100%;padding:12px;margin:8px 0 16px;border:1px solid var(--line);border-radius:12px;color:inherit;background:var(--panel2)}
@@ -703,7 +725,7 @@ async function boot() {
 }
 
 /* ---------------- first run, login, lock ---------------- */
-const authShell = (eyebrow, title, inner) => `<div class="auth"><div class="auth-in"><div class="auth-brand">${NEST}<span>NestNAS</span></div>
+const authShell = (eyebrow, title, inner, cls = "") => `<div class="auth"><div class="auth-in ${cls}"><div class="auth-brand">${NEST}<span>NestNAS</span></div>
   <div class="card auth-card"><div class="eyebrow mono">${eyebrow}</div><h1>${title}</h1>${inner}</div></div></div>`;
 
 function viewSetupElsewhere(url) {
@@ -720,40 +742,140 @@ function viewSetupElsewhere(url) {
   $("again").onclick = () => location.reload();
 }
 
+// First run, in three short steps. Every field stays in the page, so going back keeps the answers.
 function viewSetup() {
   $app.innerHTML = authShell("Setup", "Set up <em>NestNAS</em>", `
-    <p class="mute">Configure the storage allowance, the storage location and encryption.</p>
-    <label>Your username</label><input id="u" value="admin" autocomplete="username">
-    <label>Choose a password (8+ characters)</label><input id="p" type="password" autocomplete="new-password">
-    <label>How much space should NestNAS use? (GB)</label><input id="q" type="number" min="1" value="20">
-    <label>Where should files live?</label>
-    <div class="pathpick"><input id="s" placeholder="Default: NestNAS-Storage in your home folder"><button class="ghost" id="pick" type="button" style="white-space:nowrap">${ico("folder")} Choose…</button></div>
-    <div class="mute small" id="free" style="margin-top:6px"></div>
-    <div class="encsel">
-      <label class="ck" style="margin:0"><input type="checkbox" id="enc" checked> ${ico("lock")} Encrypt all my files <span class="pill ok">recommended</span></label>
-      <div class="mute small" style="margin:6px 0 0 30px">Files are encrypted with AES-256 before they are written to disk, so a stolen laptop or drive exposes no file contents. Network traffic is encrypted with HTTPS.</div>
-      <div id="encbox" style="margin-top:6px">
-        <label>Encryption passphrase (12+ characters, different from your login password)</label><input id="pp" type="password" autocomplete="new-password" placeholder="e.g. four or five random words">
-        <label>Type it again</label><input id="pp2" type="password" autocomplete="new-password">
-        <label class="ck"><input type="checkbox" id="auto"> Unlock automatically when this computer starts</label>
-        <div class="mute small" style="margin:4px 0 0 30px">Convenient, but anyone with physical access to this computer could then read your files. Leave it off for the strongest protection; the passphrase is then required after each restart.</div>
-        <div class="warnnote">Important: this passphrase cannot be reset by anyone. A recovery key is shown next; store it somewhere safe.</div>
+    <ol class="steps" aria-hidden="true">${["Account", "Storage", "Encryption"].map(t => `<li>${t}</li>`).join("")}</ol>
+    <form class="step" novalidate>
+      <h2 tabindex="-1">Create your account</h2>
+      <p class="mute">This is the admin account. You sign in with it on every device.</p>
+      <label for="u">Username</label><input id="u" value="admin" autocomplete="username" autocapitalize="none" spellcheck="false" maxlength="32">
+      <label for="p">Password (8 or more characters)</label>${secretField("p")}
+      <label for="p2">Type it again</label>${secretField("p2")}
+      <div class="err" role="alert"></div>
+      <div class="stepnav"><button type="submit">Continue ${ico("chev")}</button></div>
+    </form>
+    <form class="step" novalidate hidden>
+      <h2 tabindex="-1">Choose where files are kept</h2>
+      <p class="mute">NestNAS makes its own folder there and leaves your other files alone.</p>
+      <div class="picks" id="places" role="radiogroup" aria-label="Storage location"><div class="mute small">Looking for drives…</div></div>
+      <label for="q">Space for your account (GB)</label><input id="q" type="number" min="1" step="any" inputmode="decimal">
+      <div class="mute small" id="free" style="margin-top:6px"></div>
+      <div class="err" role="alert"></div>
+      <div class="stepnav"><button type="button" class="ghost" data-back>Back</button><button type="submit">Continue ${ico("chev")}</button></div>
+    </form>
+    <form class="step" novalidate hidden>
+      <h2 tabindex="-1">Protect your files</h2>
+      <div class="picks" role="radiogroup" aria-label="Encryption">
+        <label class="pick"><input type="radio" name="enc" value="1" checked><span class="pi">${ico("lock")}</span><span class="pt"><b>Encrypt my files <span class="pill ok">Recommended</span></b><small>If the drive or laptop is stolen, nobody can open your files. You need a second passphrase.</small></span></label>
+        <label class="pick"><input type="radio" name="enc" value="0"><span class="pi">${ico("folder")}</span><span class="pt"><b>Keep them as ordinary files</b><small>Simpler, but anyone holding the drive can read them. You can turn encryption on later.</small></span></label>
       </div>
-    </div>
-    <div class="err" id="e"></div>
-    <button id="go" class="fullbtn">Create NAS ${ico("chev")}</button>`);
-  $("pick").onclick = () => pickFolder($("s").value, p => { $("s").value = p; showFree(); });
-  $("q").oninput = showFree; $("s").onchange = showFree; showFree();
-  $("enc").onchange = () => { $("encbox").style.display = $("enc").checked ? "" : "none"; };
-  $("go").onclick = async () => {
-    const enc = $("enc").checked;
-    if (enc && $("pp").value !== $("pp2").value) { $("e").textContent = "The two passphrases don't match"; return; }
-    try {
-      const r = await api("/api/setup", { body: { username: $("u").value, password: $("p").value, quota_gb: +$("q").value, storage_path: $("s").value,
-        encrypt: enc, passphrase: $("pp").value, auto_unlock: enc && $("auto").checked } });
-      if (r.recovery_key) viewRecovery(r.recovery_key); else boot();
-    } catch (e) { $("e").textContent = e.message; }
+      <div id="encbox">
+        <label for="pp">Encryption passphrase (12 or more characters)</label>${secretField("pp", "e.g. four or five random words")}
+        <label for="pp2">Type it again</label>${secretField("pp2")}
+        <p class="mute small">Use something different from your password. Nobody can reset it, so you get a recovery key on the next screen.</p>
+        <label class="ck"><input type="checkbox" id="auto"> Unlock by itself when this computer starts</label>
+        <div class="mute small" style="margin:4px 0 0 28px">Off: you type the passphrase after each restart, which is safest. On: more convenient, but a stolen laptop could be opened.</div>
+      </div>
+      <div class="err" role="alert"></div>
+      <div class="stepnav"><button type="button" class="ghost" data-back>Back</button><button type="submit" id="go">Create my NAS</button></div>
+    </form>`);
+  const forms = [...$app.querySelectorAll(".step")], marks = [...$app.querySelectorAll(".steps li")];
+  const encrypt = () => $app.querySelector("input[name=enc]:checked").value === "1";
+  let place = null, sized = false;
+
+  const show = (i, focus = true) => {
+    forms.forEach((f, n) => { f.hidden = n !== i; f.querySelector(".err").textContent = ""; });
+    marks.forEach((m, n) => { m.className = n < i ? "done" : n === i ? "on" : ""; });
+    if (focus) { forms[i].querySelector("h2").focus(); window.scrollTo(0, 0); }
   };
+  // A problem is shown next to the button, and the field it is about gets the focus.
+  const fail = (i, msg, id) => { forms[i].querySelector(".err").textContent = msg; if (id) $(id).focus(); return false; };
+  wireSecrets($app);
+  $app.querySelectorAll("[data-back]").forEach((b, i) => b.onclick = () => show(i));
+  $app.querySelectorAll("input[name=enc]").forEach(r => r.onchange = () => { $("encbox").hidden = !encrypt(); });
+
+  const places = [];
+  const join = (dir, name) => dir.replace(/[\\/]+$/, "") + (dir.includes("\\") ? "\\" : "/") + name;
+  const checkSpace = () => {
+    if (!place) return;
+    const want = (+$("q").value || 0) * GB, over = want > place.free;
+    $("free").textContent = over ? `Only ${fmt(place.free)} is free there. Choose a smaller number.` : `${fmt(place.free)} free. You can change this later under Users.`;
+    $("free").style.color = over ? "var(--bad)" : "";
+  };
+  const choose = p => {
+    place = p;
+    // Suggest half of the free space until the owner types a number.
+    if (!sized) { const half = p.free / GB / 2; $("q").value = half >= 2 ? Math.floor(half) : Math.max(0.1, Math.floor(half * 10) / 10); }
+    forms[1].querySelector(".err").textContent = "";
+    checkSpace();
+    // Say at once, not at the end, when this account can't save files on a drive.
+    if (p.writable === undefined) api("/api/setup/browse?path=" + encodeURIComponent(p.base)).then(d => {
+      p.writable = d.writable;
+      if (place === p && !d.writable) fail(1, "NestNAS can't save files there. Choose another location.");
+    }).catch(() => {});
+  };
+  const drawPlaces = () => {
+    $("places").innerHTML = places.map((p, i) => `<label class="pick"><input type="radio" name="pl" value="${i}" ${p === place ? "checked" : ""}><span class="pi">${ico(p.icon)}</span><span class="pt"><b>${esc(p.name)}${p.removable ? ` <span class="pill">External</span>` : ""}</b><small>${fmt(p.free)} free · ${esc(p.path)}${p.note ? " · " + esc(p.note) : ""}${p.removable ? " · If you unplug it, your NAS pauses until it is back." : ""}</small></span></label>`).join("")
+      + `<button type="button" class="ghost" id="pick">${ico("folder")} Choose another folder…</button>`;
+    $("places").querySelectorAll("input").forEach(r => r.onchange = () => choose(places[+r.value]));
+    $("pick").onclick = () => pickFolder(place ? place.base : "", (path, d) => {
+      const own = { name: "Your folder", icon: "folder", base: path, path, free: d.free, writable: d.writable, removable: d.removable, note: d.note };
+      const old = places.findIndex(p => p.icon === "folder"); if (old >= 0) places.splice(old, 1);
+      places.push(own); choose(own); drawPlaces();
+    });
+  };
+  (async () => {
+    try {
+      const d = await api("/api/setup/browse?path=");
+      places.push({ name: "This computer", icon: "home", base: d.home, path: join(d.home, "NestNAS-Storage"), free: d.free, writable: d.writable, note: d.note });
+      (d.places || []).forEach(p => places.push({ name: p.name, icon: "drive", base: p.path, path: join(p.path, "NestNAS-Storage"), free: p.free, removable: p.removable }));
+      choose(places[0]); drawPlaces();
+    } catch (e) { $("places").innerHTML = `<div class="err">${esc(e.message)}</div>`; }
+  })();
+  $("q").oninput = () => { sized = true; checkSpace(); };
+
+  forms[0].onsubmit = e => {
+    e.preventDefault();
+    const u = $("u").value.trim().toLowerCase();
+    if (!/^[a-z0-9_-]{1,32}$/.test(u)) return fail(0, "Use letters, numbers, - or _ for the username, without spaces.", "u");
+    if ($("p").value.length < 8) return fail(0, "The password needs at least 8 characters.", "p");
+    if ($("p").value !== $("p2").value) return fail(0, "The two passwords don't match.", "p2");
+    $("u").value = u; show(1);
+  };
+  forms[1].onsubmit = e => {
+    e.preventDefault();
+    if (!place) return fail(1, "Choose where files are kept.");
+    if (place.writable === false) return fail(1, "NestNAS can't save files there. Choose another location.");
+    if (!(+$("q").value > 0)) return fail(1, "Enter how many GB to use.", "q");
+    if (+$("q").value * GB > place.free) return fail(1, "That is more than the free space.", "q");
+    show(2);
+  };
+  forms[2].onsubmit = async e => {
+    e.preventDefault();
+    const enc = encrypt(), go = $("go");
+    if (enc) {
+      if ($("pp").value.length < 12) return fail(2, "The passphrase needs at least 12 characters.", "pp");
+      if ($("pp").value === $("p").value) return fail(2, "Use a different passphrase from your password.", "pp");
+      if ($("pp").value !== $("pp2").value) return fail(2, "The two passphrases don't match.", "pp2");
+    }
+    fail(2, ""); go.disabled = true; go.textContent = "Creating your NAS…";
+    try {
+      const r = await api("/api/setup", { body: { username: $("u").value, password: $("p").value, quota_gb: +$("q").value, storage_path: place.path,
+        encrypt: enc, passphrase: enc ? $("pp").value : "", auto_unlock: enc && $("auto").checked } });
+      if (r.recovery_key) viewRecovery(r.recovery_key); else viewConnect(true);
+    } catch (er) { go.disabled = false; go.textContent = "Create my NAS"; fail(2, er.message); }
+  };
+  show(0, false); $("p").focus();
+}
+
+// A password box with a button that shows what was typed.
+const secretField = (id, hint = "") => `<div class="secret"><input id="${id}" type="password" autocomplete="new-password" placeholder="${hint}"><button type="button" class="ib" data-show="${id}" aria-label="Show what I typed" aria-pressed="false">${ico("eye")}</button></div>`;
+function wireSecrets(root) {
+  root.querySelectorAll("[data-show]").forEach(b => b.onclick = () => {
+    const i = $(b.dataset.show), on = i.type === "password";
+    i.type = on ? "text" : "password"; b.setAttribute("aria-pressed", on); b.classList.toggle("on", on);
+  });
 }
 
 // Shown once, right after setup: the recovery key is not stored anywhere else.
@@ -769,7 +891,7 @@ function viewRecovery(key) {
   $("cp").onclick = async () => { try { await navigator.clipboard.writeText(key); toast("Copied"); } catch (e) { toast("Select the key and copy it"); } };
   $("dl").onclick = () => { const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob(["NestNAS recovery key\n\n" + key + "\n\nKeep this private. It unlocks all your files.\n"], { type: "text/plain" })); a.download = "NestNAS-recovery-key.txt"; a.click(); };
   $("pr").onclick = () => window.print();
-  $("go").onclick = () => boot();
+  $("go").onclick = () => viewConnect(true);
 }
 
 // Encrypted storage is locked (after a restart): an admin enters the passphrase.
@@ -812,18 +934,6 @@ function viewLogin() {
   $("go").onclick = go; $("p").onkeydown = e => { if (e.key === "Enter") go(); }; $("u").focus();
 }
 
-// Shows free disk space for the chosen folder (works only on the NAS laptop itself).
-async function showFree() {
-  const el = $("free"); if (!el) return;
-  try {
-    const d = await api("/api/setup/browse?path=" + encodeURIComponent($("s").value || ""));
-    const want = (+$("q").value || 0) * GB;
-    el.textContent = `${fmt(d.free)} free on this disk.` + (want > d.free ? " This is more than the free space." : "")
-      + (d.note ? " " + d.note : "") + (d.removable ? " Removable drive: if unplugged, your NAS pauses until it's back." : "");
-    el.style.color = want > d.free ? "var(--bad)" : "";
-  } catch (e) { el.textContent = ""; }
-}
-
 // A simple folder browser (the server lists folders on this laptop; browsers can't reveal real paths).
 function pickFolder(start, onPick) {
   const ov = document.createElement("div"); ov.className = "modal-ov";
@@ -836,11 +946,11 @@ function pickFolder(start, onPick) {
     <div class="mute small" id="info" style="margin:8px 0"></div><div class="err" id="perr"></div>
     <div style="display:flex;gap:8px;justify-content:flex-end"><button class="ghost" id="cancel">Cancel</button><button id="ok">Use this folder</button></div></div>`;
   document.body.appendChild(ov);
-  const q = id => ov.querySelector("#" + id); let cur = "", parent = "", home = "";
+  const q = id => ov.querySelector("#" + id); let cur = "", parent = "", home = "", info = {};
   async function load(p) {
     try {
       const d = await api("/api/setup/browse?path=" + encodeURIComponent(p || ""));
-      cur = d.path; parent = d.parent; home = d.home;
+      cur = d.path; parent = d.parent; home = d.home; info = d;
       q("pp").textContent = cur; q("perr").textContent = "";
       q("info").textContent = `${fmt(d.free)} free of ${fmt(d.total)} on this disk` + (d.writable ? "" : " · cannot write here") + (d.fs ? ` · ${d.fs}` : "")
         + (d.note ? ` · ${d.note}` : "") + (d.removable ? " · Removable drive: if you unplug it, your NAS pauses until it's back." : "");
@@ -855,8 +965,81 @@ function pickFolder(start, onPick) {
   q("up").onclick = () => parent && load(parent);
   q("nf").onclick = async () => { const n = prompt("New folder name"); if (!n) return; try { await api("/api/setup/mkdir", { body: { path: cur, name: n } }); load(cur.replace(/\/$/, "") + "/" + n); } catch (e) { q("perr").textContent = e.message; } };
   q("cancel").onclick = () => ov.remove();
-  q("ok").onclick = () => { onPick(cur); ov.remove(); };
+  q("ok").onclick = () => { ov.remove(); onPick(cur, info); };
   load(start);
+}
+
+/* ---------------- connect a device ---------------- */
+const qrImg = (u, label) => `<img class="qrimg" src="/api/qr?text=${encodeURIComponent(u)}" alt="QR code for ${esc(label)}" width="176" height="176">`;
+const APK = "https://github.com/Saransh-Jainbu/NestNAS/releases/latest/download/NestNAS-android.apk";
+const pairLink = (addr, t) => "nestnas://connect?u=" + addr + "&fp=" + t.fingerprint.replace(/:/g, "").toLowerCase();
+function wireCopy(root) {
+  root.querySelectorAll("[data-copy]").forEach(b => b.onclick = async () => { try { await navigator.clipboard.writeText(b.dataset.copy); toast("Copied"); } catch (er) { prompt("Copy this address:", b.dataset.copy); } });
+}
+
+// What to check when another device can't open NestNAS, most common first. s is /api/system.
+function connectHelp(s) {
+  const addr = s.urls[0] || "", port = s.tls.port;
+  const open = `sudo ufw allow ${port}/tcp && sudo ufw allow ${(s.tls.setup_urls[0] || "").split(":").pop() || 8081}/tcp`;
+  return `<ol class="help small">
+    ${s.firewall === "ufw" ? `<li><b>This computer's firewall is on.</b> It blocks other devices until you allow NestNAS. Run this in a terminal here:<pre>${esc(open)}</pre></li>` : ""}
+    <li><b>Type the whole address</b>, with <code>https://</code> at the start and <code>:${esc(port)}</code> at the end: <code>${esc(addr)}</code></li>
+    <li><b>The browser warns you?</b> That means it works. Install the certificate, or choose <i>Advanced</i> and continue.</li>
+    <li><b>Use the same network.</b> Turn off mobile data and any VPN on the phone. The address changes when this computer joins another network, so use the one shown here.</li>
+    <li><b>Guest, hotel, college Wi-Fi and some phone hotspots keep devices apart.</b> Nothing on this computer can change that. Use your home Wi-Fi, or Tailscale on both devices.</li>
+    ${s.os === "windows" ? `<li><b>Windows may ask about network access.</b> Choose <i>Allow</i> for private networks. If you dismissed it: Windows Security → Firewall &amp; network protection → <i>Allow an app through firewall</i> → NestNAS.</li>` : ""}
+    ${s.os === "darwin" ? `<li><b>The Mac's firewall can block it.</b> System Settings → Network → Firewall → Options → allow <i>nestnas</i>.</li>` : ""}
+    <li><b>Keep this computer awake</b> and NestNAS running. A sleeping laptop can't be reached.</li></ol>`;
+}
+
+// The screen after setup (first = true), also opened from an empty Files tab. It shows how to
+// open NestNAS on one kind of device at a time and says when a device gets through.
+async function viewConnect(first) {
+  let timer = 0, base = null, kind = "", shown = "";
+  $app.innerHTML = authShell("Connect", first ? "Your NAS is ready" : "Connect a device", `
+    <p class="mute">${first ? "Now open it on your phone or another computer, so you can reach your files from there." : "Open NestNAS on your phone or another computer."}</p>
+    <div class="seg kinds" role="group" aria-label="Kind of device">${[["android", "Android"], ["iphone", "iPhone"], ["computer", "Computer"]].map(k => `<button type="button" data-k="${k[0]}" aria-pressed="false">${k[1]}</button>`).join("")}</div>
+    <div id="how"></div>
+    <div class="wait" id="wait" role="status"><i></i><span>Waiting for a device…</span></div>
+    <details id="trouble"><summary class="small">Can't connect?</summary><div id="tips"></div></details>
+    <button id="done" class="fullbtn ghost">${first ? "Skip for now" : "Back to my files"}</button>`, "wide");
+  $("done").onclick = () => { clearTimeout(timer); boot(); };
+  const here = $("how"), step = (n, title, body, qr) => `<div class="qr">${qr || ""}<div><b>${n}. ${title}</b>${body}</div></div>`;
+  const copyRow = u => `<div class="cmdrow"><code>${esc(u)}</code><button type="button" class="ghost" data-copy="${esc(u)}">${ico("copy")} Copy</button></div>`;
+  let sys;
+  const draw = () => {
+    $app.querySelectorAll(".kinds button").forEach(b => { const on = b.dataset.k === kind; b.classList.toggle("on", on); b.setAttribute("aria-pressed", on); });
+    const t = sys.tls, addr = sys.urls[0], trusted = sys.trusted && sys.trusted.on, setup = !trusted && t.setup_urls[0];
+    const net = `<span>Join the same Wi-Fi as this computer first.</span>`;
+    if (!addr) here.innerHTML = `<div class="empty" style="padding:26px 0">${ico("wifi")}<b>This computer isn't on a network</b><span>Connect it to Wi-Fi or Ethernet. This page carries on by itself.</span></div>`;
+    else if (!t.enabled) here.innerHTML = `<p class="small">HTTPS is turned off, so other devices can't connect. Start NestNAS without <code>--tls-port -1</code>.</p>`;
+    else if (kind === "android") here.innerHTML = `<div class="qrs">${step(1, "Install the app", `${net}<span>Scan this with the camera to download the NestNAS app, then open the file to install it. Android asks you to allow it, because it isn't from the Play Store.</span>`, qrImg(APK, "the Android app download"))}
+      ${step(2, "Pair it", `<span>Open the app, tap <i>Scan QR code</i> and scan this one. Then sign in.</span>`, qrImg(pairLink(addr, t), "pairing the Android app"))}</div>`;
+    else if (kind === "iphone") here.innerHTML = `<div class="qrs">${setup ? step(1, "Trust this NAS", `${net}<span>Scan this with the camera, open it in <b>Safari</b> and follow the page. You do this once.</span>`, qrImg(setup, "the certificate page")) : ""}
+      ${step(setup ? 2 : 1, "Open NestNAS", `${setup ? "" : net}<span>Scan this one and sign in. Then tap Share → <i>Add to Home Screen</i> to keep it like an app.</span>`, qrImg(addr, "NestNAS"))}</div>`;
+    else here.innerHTML = `<div class="qrs one">${step(1, "Open this address", `<span>In a browser on the other computer, on the same network:</span>${copyRow(addr)}`)}
+      ${setup ? step(2, "Remove the warning (once)", `<span>The browser warns that it doesn't know this NAS yet. To fix that for good, open this page there and install the certificate:</span>${copyRow(setup)}`) : ""}</div>`;
+    wireCopy(here);
+  };
+  const tick = async () => {
+    try {
+      const d = await api("/api/devices"), key = JSON.stringify([d.urls, d.firewall]);
+      const s = key === shown ? sys : await api("/api/system"); // only when the network changed
+      if (!here.isConnected) return;
+      if (base === null) base = d.now;
+      sys = s; $("trouble").querySelector("summary").textContent = s.firewall ? "Can't connect? This computer's firewall is on" : "Can't connect?";
+      if (key !== shown) { shown = key; draw(); $("tips").innerHTML = connectHelp(s); }
+      const now = d.devices.find(x => x.last_use >= base), seen = d.reached && d.reached.last_use >= base && d.reached;
+      const name = x => ({ Android: "An Android device", iPhone: "An iPhone", iPad: "An iPad", Mac: "A Mac", Windows: "A Windows computer", Linux: "A Linux computer", Chromebook: "A Chromebook" })[x.device] || "A device";
+      const w = $("wait"), say = (cls, msg) => { if (w.className !== cls || w.lastChild.textContent !== msg) { w.className = cls; w.innerHTML = `${cls === "wait" ? "<i></i>" : ico("check")}<span>${esc(msg)}</span>`; } };
+      if (now) { say("wait ok", `${name(now)} is connected.`); $("done").textContent = first ? "Go to my files" : "Back to my files"; $("done").classList.remove("ghost"); }
+      else if (seen) say("wait ok", `${name(seen)} found this computer. Sign in there to finish.`);
+      else say("wait", "Waiting for a device…");
+    } catch (e) { if (!state.me && !here.isConnected) return; }
+    timer = setTimeout(tick, 3000);
+  };
+  $app.querySelectorAll(".kinds button").forEach(b => b.onclick = () => { kind = b.dataset.k; if (sys) draw(); });
+  kind = "android"; await tick();
 }
 
 /* ---------------- shell ---------------- */
@@ -1439,8 +1622,9 @@ async function tabFiles() {
     if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "a") { e.preventDefault(); state.selApi.all(); }
   }); }
   if (sharedIn.length) addSharedFolders(gallery ? gal : rows, gallery, sharedIn);
-  const emptyHTML = `<div class="empty">${NEST}<b>${state.path ? "This folder is empty" : "No files yet"}</b><span>Upload files, or back up a device from the Backup tab.</span></div>`;
-  if (!data.items.length && !sharedIn.length) { rows.innerHTML = emptyHTML; gal.innerHTML = emptyHTML; }
+  const emptyHTML = `<div class="empty">${NEST}<b>${state.path ? "This folder is empty" : "No files yet"}</b><span>Upload files, or back up a device from the Backup tab.</span>${state.path ? "" : `<div class="ea"><button data-ea="up">${ico("upload")} Upload files</button>${state.me.admin ? `<button class="ghost" data-ea="connect">${ico("wifi")} Connect a phone</button>` : ""}</div>`}</div>`;
+  if (!data.items.length && !sharedIn.length) { rows.innerHTML = emptyHTML; gal.innerHTML = emptyHTML;
+    m.querySelectorAll("[data-ea]").forEach(b => b.onclick = () => b.dataset.ea === "up" ? $("up").click() : viewConnect(false)); }
   if (gallery) {
     groups.forEach(g => { addHead(gal, g); g.items.forEach(it => {
       const c = document.createElement("div"); c.className = "gcard";
@@ -2409,13 +2593,12 @@ async function tabConnect() {
   const addr = s.urls[0] || "https://YOUR-IP:8443"; const base = addr; const hostport = base.replace(/^https?:\/\//, "");
   const tr = s.trusted || {};
   const setupUrl = t.enabled && !tr.on && t.setup_urls && t.setup_urls[0];
-  const qrImg = (u, label) => `<img class="qrimg" src="/api/qr?text=${encodeURIComponent(u)}" alt="QR code for ${esc(label)}" width="176" height="176">`;
   const qrCard = s.urls.length ? `<div class="card">${cardHead("wifi", "Connect a phone")}
     <p class="small mute">Join the same Wi-Fi on the phone, then point its camera at ${setupUrl ? "the first two codes, in order" : "the first code"}. On Android you can use the app instead.</p>
     <div class="qrs">
       ${setupUrl ? `<div class="qr">${qrImg(setupUrl, "the setup page")}<div><b>1. Set up the phone</b><span>Once per phone. Installs NestNAS's certificate so the connection is trusted. On iPhone, open it in Safari.</span><code>${esc(setupUrl)}</code></div></div>` : ""}
       <div class="qr">${qrImg(addr, "NestNAS")}<div><b>${setupUrl ? "2. " : ""}Open NestNAS</b><span>${tr.on ? "Nothing to install: the address has a trusted certificate. " : ""}Sign in, then use Share → <i>Add to Home Screen</i> to keep it like an app.</span><code>${esc(addr)}</code></div></div>
-      ${t.enabled && t.fingerprint ? `<div class="qr wide">${qrImg("nestnas://connect?u=" + addr + "&fp=" + t.fingerprint.replace(/:/g, "").toLowerCase(), "the Android app")}<div><b>Android app</b><span>Instead of the browser: install the <a href="https://github.com/Saransh-Jainbu/NestNAS/releases/latest/download/NestNAS-android.apk">NestNAS app</a>, open it and tap <i>Scan QR code</i>. Nothing else to set up.</span></div></div>` : ""}
+      ${t.enabled && t.fingerprint ? `<div class="qr wide">${qrImg(pairLink(addr, t), "the Android app")}<div><b>Android app</b><span>Instead of the browser: install the <a href="${APK}">NestNAS app</a>, open it and tap <i>Scan QR code</i>. Nothing else to set up.</span></div></div>` : ""}
     </div></div>` : "";
   const trPill = tr.busy ? `<span class="pill">Working</span>` : tr.on ? `<span class="pill ok">On</span>` : tr.name ? `<span class="pill bad">Not ready</span>` : `<span class="pill">Off</span>`;
   const trCard = tr.available ? `<div class="card" id="trCard">${cardHead("check", "Open without warnings", trPill)}
@@ -2435,7 +2618,8 @@ async function tabConnect() {
       <p class="mute small">NestNAS points the name to this computer's home-network address and renews the certificate itself. The token stays on this computer. DuckDNS and Let's Encrypt are only contacted when the address changes or the certificate needs renewing.</p>`}</div>` : "";
   m.innerHTML = head("", "", "Connect & security", "", "How your phones and computers reach this NAS, and how your files are protected.") + qrCard + trCard + `
   <div class="card">${cardHead("wifi", `Addresses`)}<p class="mute small">Open one of these on a phone or computer connected to the same network. A new device needs the certificate once (below).</p>
-    ${s.urls.map(u => `<div class="trow" style="border-top:0;padding:6px 0"><code>${esc(u)}</code><button class="ghost" data-copy="${esc(u)}">${ico("copy")} Copy</button></div>`).join("") || "<div class='mute'>No network detected. Connect this computer to Wi-Fi or Ethernet.</div>"}</div>
+    ${s.urls.map(u => `<div class="trow" style="border-top:0;padding:6px 0"><code>${esc(u)}</code><button class="ghost" data-copy="${esc(u)}">${ico("copy")} Copy</button></div>`).join("") || "<div class='mute'>No network detected. Connect this computer to Wi-Fi or Ethernet.</div>"}
+    ${t.enabled && s.urls.length ? `<details ${s.firewall ? "open" : ""}><summary class="small">Can't connect from another device?</summary>${connectHelp(s)}</details>` : ""}</div>
   <div class="card">${cardHead("shield", `Add a phone or computer`, `<span class="pill ${t.enabled ? "ok" : "bad"}">${t.enabled ? "TLS 1.3 on" : "Off"}</span>`)}
     <p class="small">Everything between your other devices and this computer is encrypted (TLS 1.3, ECDSA P-256). Plain HTTP only works on this computer itself, where it never touches the network.</p>
     ${t.enabled ? `    ${t.setup_urls && t.setup_urls.length ? `<p class="small"><b>Recommended:</b> on the new phone or computer, open this in its browser (on your own Wi-Fi) and follow the page: <code>${esc(t.setup_urls[0])}</code><br><span class="mute">It only offers the public certificate; nothing else on your NAS is reachable there.</span></p>` : ""}
@@ -2475,7 +2659,7 @@ async function tabConnect() {
       <div class="toolbar"><button class="ghost" id="cpw">${ico("key")} Change passphrase</button></div>
       <p class="mute small">With encryption on, apps that read your files directly (such as Jellyfin's media library) can't be used; the web app and WebDAV work normally.</p>`
     : `<p class="small mute">With encryption off, files are stored as ordinary files that anyone with the drive can read. Turning it on converts the files already stored, in the background.</p>`}</div>`;
-  m.querySelectorAll("[data-copy]").forEach(b => b.onclick = async () => { try { await navigator.clipboard.writeText(b.dataset.copy); toast("Copied"); } catch (er) { prompt("Copy this address:", b.dataset.copy); } });
+  wireCopy(m);
   const trOn = $("trOn"); if (trOn) trOn.onclick = guard(async () => {
     trOn.disabled = true; trOn.textContent = "Checking…";
     try { await api("/api/trusted", { body: { name: $("trName").value, token: $("trTok").value } }); } finally { trOn.disabled = false; trOn.textContent = "Turn on"; }

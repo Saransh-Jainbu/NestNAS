@@ -5,6 +5,7 @@ Everything beyond the [README](../README.md): installing on each system, connect
 - [Install](#install)
 - [macOS](#macos)
 - [Connect a phone](#connect-a-phone)
+- [Can't connect from another device?](#cant-connect-from-another-device)
 - [Network drive (WebDAV)](#network-drive-webdav)
 - [External drives](#external-drives)
 - [Movies](#movies)
@@ -28,7 +29,7 @@ irm https://raw.githubusercontent.com/Saransh-Jainbu/nestnas/main/install.ps1 | 
 
 The installers pick the right file for your computer, check its SHA-256 checksum, and set NestNAS to start automatically.
 
-Then finish setup on that same computer at `http://localhost:8080`. For safety, setup is not accepted from other devices. For a computer without a screen, such as a Raspberry Pi, forward the port over SSH and open the same address on your own computer:
+Then finish setup on that same computer. The browser opens by itself on first start; if it doesn't, go to `http://localhost:8080` (`nestnas serve --no-browser` keeps it closed). Setup asks for an account, where to keep files and whether to encrypt them, then shows QR codes to open NestNAS on your phone. For safety, setup is not accepted from other devices. For a computer without a screen, such as a Raspberry Pi, forward the port over SSH and open the same address on your own computer:
 
 ```bash
 ssh -L 8080:localhost:8080 you@the-nas-computer
@@ -102,7 +103,11 @@ make build
 sudo apt install ./nestnas_*_amd64.deb
 ```
 
-It shows the dashboard in its own window and attaches to the background service if one is running. It needs `libwebkit2gtk-4.0` (Ubuntu 22.04, Debian 12); on newer systems use the plain program and a browser.
+It needs Ubuntu 22.04 or Debian 12, or newer, and shows the dashboard in its own window. If the background service is running, it uses that; otherwise the app runs NestNAS itself, and your other devices can only connect while it runs:
+
+- When you close the window, it asks whether to keep NestNAS running. If you say yes, open NestNAS again to bring the window back.
+- To start it each time you log in, turn on **NestNAS → Start NestNAS when I log in** in its menu.
+- To stop it, choose **NestNAS → Quit**.
 
 **Windows:** there is no download yet; build it from source (needs [Go](https://go.dev/dl/), and the WebView2 runtime that ships with Windows 10 and 11):
 
@@ -226,6 +231,23 @@ By default each new device installs NestNAS's certificate once. To skip that, gi
 NestNAS points `myhome.duckdns.org` to the laptop's home-network address and gets a certificate from Let's Encrypt, which every phone and browser already trusts. Then open `https://myhome.duckdns.org:8443`: no warning, nothing to install, and the QR code uses this address. NestNAS renews the certificate and updates the address by itself. The IP addresses keep using NestNAS's own certificate. A few routers block names that point to a home address (DNS rebinding protection); on those networks, use the certificate steps above.
 
 Away from home, use [Tailscale](https://tailscale.com) (free). The Connect & security tab walks you through it. Never port-forward NestNAS to the internet.
+
+## Can't connect from another device?
+
+**Connect & security** on the laptop shows the current address, and the same list under *Can't connect from another device?*.
+
+1. **Type the whole address**, for example `https://192.168.1.20:8443`. The address without `https://` and `:8443` doesn't work, and port 8080 only works on the laptop itself.
+2. **A certificate warning means it works.** [Install the certificate](#connect-a-phone), or choose *Advanced* and continue.
+3. **Use the same network.** Turn off mobile data and any VPN on the phone. The laptop's address changes when it joins another network or when a phone hotspot restarts.
+4. **Check the laptop's firewall.** On Ubuntu, `sudo ufw status` shows whether it is on. If it is:
+   ```bash
+   sudo ufw allow 8443/tcp && sudo ufw allow 8081/tcp
+   ```
+   On Windows, allow NestNAS on private networks under *Windows Security → Firewall & network protection → Allow an app through firewall*.
+5. **Some networks keep devices apart:** guest, hotel and college Wi-Fi, and some phone hotspots. NestNAS can't change that. Use your home Wi-Fi, or Tailscale on both devices.
+6. **Keep the laptop awake** and NestNAS running.
+
+**What the browser's message means:** *connection refused* means the laptop was reached but NestNAS isn't running there. *Timed out* or *unreachable* means the network or a firewall is in the way, or the address is old.
 
 ## Network drive (WebDAV)
 

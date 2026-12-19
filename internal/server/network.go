@@ -30,6 +30,9 @@ type netState struct {
 	names    map[string]nameEntry // ip -> reverse-DNS name cache
 	scanning bool
 	scanAt   time.Time
+
+	reached   netClient // the last other device that opened a page (see noteReach)
+	reachedIP string
 }
 
 type netClient struct {

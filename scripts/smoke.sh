@@ -74,6 +74,9 @@ chk "add user" "$(code -b $J -X POST -d '{"name":"bob","password":"bobpass123","
 BJ="$T/bob"
 chk "bob login" "$(code -c $BJ -X POST -d '{"username":"bob","password":"bobpass123"}' $B/api/login)" 200
 chk "bob cannot see admin files" "$(curl -s -b $BJ "$B/api/list?path=/docs" | grep -c f.txt)" 0
+chk "connected devices: login required" "$(code $B/api/devices)" 401
+chk "connected devices: admins only" "$(code -b $BJ $B/api/devices)" 403
+chk "connected devices: admin" "$(code -b $J $B/api/devices)" 200
 chk "bob not admin" "$(code -b $BJ $B/api/users)" 403
 chk "bad login" "$(code -X POST -d '{"username":"bob","password":"nope"}' $B/api/login)" 401
 mkdir -p "$T/store/users/admin/site"; echo '<h1>hi</h1>' > "$T/store/users/admin/site/index.html"

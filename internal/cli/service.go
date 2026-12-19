@@ -6,6 +6,7 @@ import (
 	"os"
 	"path/filepath"
 
+	"github.com/Saransh-Jainbu/nestnas/internal/config"
 	"github.com/Saransh-Jainbu/nestnas/internal/service"
 	"github.com/Saransh-Jainbu/nestnas/pkg/app"
 )
@@ -36,6 +37,9 @@ func Service(args []string) {
 			fatal(err)
 		}
 		fmt.Printf("\n  NestNAS will now start automatically and is running in the background.\n  Open: http://localhost:%d\n\n", *port)
+		if needsSetup(*home) && waitForServer(*port) && openBrowser(fmt.Sprintf("http://localhost:%d", *port)) {
+			fmt.Print("  Finish setup in the browser window that just opened.\n\n")
+		}
 		for _, n := range notes {
 			fmt.Println("  •", n)
 		}
@@ -49,4 +53,10 @@ func Service(args []string) {
 	default:
 		fatal(fmt.Errorf("unknown service command %q", args[0]))
 	}
+}
+
+// needsSetup reports whether the first-time setup still has to be done for this settings folder.
+func needsSetup(home string) bool {
+	st, err := config.Open(home)
+	return err == nil && !st.Configured()
 }
