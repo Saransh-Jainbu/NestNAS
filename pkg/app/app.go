@@ -13,6 +13,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"syscall"
 	"time"
 
 	"github.com/Saransh-Jainbu/nestnas/internal/config"
@@ -156,6 +157,22 @@ func Start(o Options) (*Instance, error) {
 	serve(mk(localOnly(s.Handler())), httpLn)
 	lockTransferred = true
 	return in, nil
+}
+
+// StartProblem says in plain English why Start failed and what to do about it.
+func StartProblem(err error) string {
+	if errors.Is(err, config.ErrLocked) {
+		return "NestNAS is already running with these settings. Close the other NestNAS first, or open it in your browser."
+	}
+	var op *net.OpError
+	if errors.As(err, &op) && op.Op == "listen" && op.Addr != nil {
+		_, port, _ := net.SplitHostPort(op.Addr.String())
+		// Windows reports the same problem with its own error number (WSAEADDRINUSE).
+		if errors.Is(err, syscall.EADDRINUSE) || strings.Contains(err.Error(), "Only one usage of each socket address") {
+			return "Another program on this computer is using port " + port + ", which NestNAS needs. Close that program and try again."
+		}
+	}
+	return err.Error()
 }
 
 // Configured reports whether first-run setup has been completed.

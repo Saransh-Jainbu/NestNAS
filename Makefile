@@ -4,6 +4,8 @@ LDFLAGS := -s -w -X main.version=$(VERSION)
 LINT_VERSION := v2.16.0
 LINT := $(CURDIR)/.bin/golangci-lint-$(LINT_VERSION)
 
+# WebKitGTK 4.1 where it is installed (Ubuntu 22.04 and later), else 4.0.
+WEBKIT = $(shell pkg-config --exists webkit2gtk-4.1 2>/dev/null && echo ,webkit2_41)
 .PHONY: build test lint lint-desktop smoke dist clean desktop desktop-deb
 build:
 	CGO_ENABLED=0 go build -ldflags "$(LDFLAGS)" -o nestnas .
@@ -19,7 +21,7 @@ lint: $(LINT)
 	GOOS=darwin $(LINT) run ./...
 # Needs the same GTK packages as `make desktop`.
 lint-desktop: $(LINT)
-	cd desktop && $(LINT) run ./... && GOOS=windows $(LINT) run ./...
+	cd desktop && $(LINT) run --build-tags production$(WEBKIT) ./... && GOOS=windows $(LINT) run ./...
 smoke: build
 	./scripts/smoke.sh ./nestnas
 	SMOKE_ENCRYPT=1 ./scripts/smoke.sh ./nestnas
@@ -34,9 +36,9 @@ dist:
 	CGO_ENABLED=0 GOOS=windows GOARCH=amd64 go build -ldflags "$(LDFLAGS)" -o dist/nestnas-windows-amd64.exe .
 	CGO_ENABLED=0 GOOS=windows GOARCH=arm64 go build -ldflags "$(LDFLAGS)" -o dist/nestnas-windows-arm64.exe .
 	cd dist && sha256sum nestnas-* > SHA256SUMS
-# Native desktop app (needs libgtk-3-dev libwebkit2gtk-4.0-dev). Separate Go module: see desktop/
+# Native desktop app (needs libgtk-3-dev libwebkit2gtk-4.1-dev). Separate Go module: see desktop/
 desktop:
-	cd desktop && go build -tags production -ldflags "-s -w -X main.version=$(VERSION)" -o ../nestnas-desktop .
+	cd desktop && go build -tags production$(WEBKIT) -ldflags "-s -w -X main.version=$(VERSION)" -o ../nestnas-desktop .
 desktop-deb:
 	./desktop/package-deb.sh $(VERSION)
 clean:
