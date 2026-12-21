@@ -145,7 +145,7 @@ New server code goes in the file whose prefix matches its area; start a new pref
 
 ## Unplugged drive: sign-in must still work
 
-`storageExempt()` (encryption_api.go) lists the calls that work while the storage drive is missing (`/api/me`, `/api/system`, `/api/monitor`, `/api/vault`, `/api/password`); everything else returns 503. `me` answers with `storage_ok:false` instead of failing, and the dashboard shows a "drive not connected" screen for storage tabs while Settings, Connect & security, Network and Health keep working. Never make `/api/me` depend on the drive again: that made the dashboard fail to load after sign-in. `driveInfo` must report nothing for a missing drive (its path would otherwise map to the laptop's own disk).
+`storageExempt()` (encryption_api.go) lists the calls that work while the storage drive is missing (sign-in, settings, Connect & security, Network, Health, updates and the storage picker); everything else returns 503. `me` answers with `storage_ok:false` instead of failing, and the dashboard shows a "drive not connected" screen for storage tabs while Settings, Connect & security, Network and Health keep working. Never make `/api/me` depend on the drive again: that made the dashboard fail to load after sign-in. `driveInfo` must report nothing for a missing drive (its path would otherwise map to the laptop's own disk).
 
 ## Smart search and people (`internal/vision`, `photos_models.go`, `photos_index.go`, `photos_people.go`, `search.go`)
 
@@ -198,7 +198,7 @@ New server code goes in the file whose prefix matches its area; start a new pref
 
 - Nothing contacts GitHub on its own: only an admin pressing **Check for updates** (cached 10 min). Keep it that way; don't add background checks or telemetry.
 - Install downloads this OS/arch's release file (`update.AssetName`, must match the names in the Makefile's `dist`) and `SHA256SUMS`, refuses on any mismatch, writes a temp file next to the program and renames it into place (Windows: the running .exe is renamed to `.old` first). Then `main` closes the listeners and `restartSelf` re-execs (same PID on Unix, so systemd/launchd keep tracking it).
-- Only the CLI binary offers install (`EnableSelfUpdate` from `main.go`); the desktop app and development builds (version not `vX.Y.Z`) only link to the release. Sessions are in memory, so everyone signs in again; encrypted storage locks unless auto-unlock is on (the UI warns).
+- Only the CLI binary offers install (`EnableSelfUpdate`, called from `internal/cli/serve.go`); the desktop app and development builds (version not `vX.Y.Z`) only link to the release. Sessions are in memory, so everyone signs in again; encrypted storage locks unless auto-unlock is on (the UI warns).
 - Renaming a release file breaks updates for older versions: keep the names stable.
 
 ## Dashboard tabs
@@ -223,7 +223,7 @@ Tabs have addresses (`#files`, `#connect`, `#account`…), so reload and back/fo
 - **WebDAV** (`dav.go`): in-house, HTTP Basic with the NestNAS login (successful logins cached 5 min; cleared on password change / user delete). All paths go through `davPath` (`fsx.Resolve` + the `.trash` block); DELETE and overwrite-by-MOVE/COPY go to the trash; PUT/COPY enforce quota. Keep the `dav:` smoke checks green. A real client check: `gio mount davs://user@host:8443/dav/` (needs the CA trusted).
 - **Trash** (`files_trash.go`): deleting moves to `<user>/.trash/<id>/{item,meta.json}`. `.trash` is unreachable through normal path APIs (`inTrash` in `resolve`), hidden from listings, excluded from zips, and counts toward quota until emptied.
 - **Previews** (`files_preview.go`): `/api/view` serves inline **only** extensions in `viewTypes` (fixed content type, `no-store`, CSP `sandbox` except PDF). **Never add `.html/.htm/.svg/.xml/.js`** (they can run script as the logged-in user; `TestViewAllowlist` guards this). `/api/thumb` decodes JPEG/PNG/GIF only, refuses > 80 megapixels, applies EXIF rotation, and keeps thumbnails in a memory-only LRU (never on disk, since storage may be encrypted).
-- **Backup** (`files_backup.go`): `/api/upload?backup=1` creates folders with `mkdirChain`, sets mtime from `mtime=`, skips identical (same size) files, and saves a different file with the same name as `name (2).ext` instead of overwriting. `/api/backup/check` returns which of ≤4000 `{path,size}` entries are missing. iOS Safari can't upload in the background; automatic phone backup would need a native app or Shortcuts.
+- **Backup** (`files_backup.go`): `/api/upload?backup=1` creates folders with `mkdirChain`, sets mtime from `mtime=`, and skips a file that is already stored with the same size and modified time, under its own name or a `name (n).ext` copy. Times up to 2 s apart count as equal (FAT32 keeps 2 s steps); without a usable mtime only size is compared. A different file with the same name is saved as `name (2).ext` instead of overwriting. `/api/backup/check` returns which of ≤4000 `{path,size,mtime}` entries are missing. iOS Safari can't upload in the background; automatic phone backup would need a native app or Shortcuts.
 - **Phones:** iOS **Files cannot do WebDAV** (only SMB), so never tell users to "Connect to Server" with an https:// address. The web app is installable ("Add to Home Screen": manifest and icon in `static.go`, meta tags in index.html).
 
 ## Conventions and gotchas
