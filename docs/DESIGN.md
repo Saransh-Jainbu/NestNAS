@@ -116,6 +116,8 @@ There is no formal spacing-token variable. Reuse the existing component values r
 | `.chip`, `.pill`, `.toast` | Component-specific compact padding | 999px |
 | `.gcard`, `.selbar` | Gallery / selection-specific spacing | 18px |
 
+The spacing above is for wider screens. At 640px and below it is tighter: `.card` has 18px padding and a 12px bottom margin, `.store` has 18px padding and a 16px gap, and `.trow` has a 10px gap.
+
 The common card, button and input values above reflect the final cascade, not the larger radii declared earlier in the file. Keep related controls within a card instead of nesting extra decorated panels.
 
 ## Component reference
