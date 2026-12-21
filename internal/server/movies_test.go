@@ -135,6 +135,21 @@ func TestProbeDurationIgnoresSubtitles(t *testing.T) {
 	}
 }
 
+func TestProbeDurationWithoutContainerLength(t *testing.T) {
+	for _, format := range []string{`{}`, `{"duration":"N/A"}`, `{"duration":"0"}`} {
+		info, err := parseProbe([]byte(`{"format":` + format + `,"streams":[
+			{"codec_type":"video","codec_name":"h264","duration":"0","tags":{"DURATION":"00:00:40.000000000"}},
+			{"codec_type":"audio","duration":"41.5"},
+			{"codec_type":"subtitle","duration":"90.0"}]}`))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if info.Duration != 41.5 {
+			t.Errorf("format %s: duration %v, want 41.5", format, info.Duration)
+		}
+	}
+}
+
 func TestSplitFragments(t *testing.T) {
 	box := func(kind, body string) []byte {
 		b := binary.BigEndian.AppendUint32(nil, uint32(8+len(body)))

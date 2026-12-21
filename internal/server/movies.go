@@ -377,9 +377,8 @@ func parseProbe(b []byte) (movieInfo, error) {
 			subs++
 		}
 	}
-	// The file's own length is its longest track, and a subtitle that runs past the picture
-	// would leave the player waiting for video that does not exist.
-	if videoKnown && longest < info.Duration {
+	// Subtitles can outlast the video and inflate the container duration.
+	if videoKnown && (info.Duration <= 0 || longest < info.Duration) {
 		info.Duration = longest
 	}
 	return info, nil
@@ -388,7 +387,7 @@ func parseProbe(b []byte) (movieInfo, error) {
 // trackSeconds reads a track's length, which MP4 gives as seconds and Matroska as a
 // "DURATION" tag of the form 01:02:03.5. It returns 0 if neither is there.
 func trackSeconds(seconds string, tags map[string]string) float64 {
-	if d, err := strconv.ParseFloat(seconds, 64); err == nil {
+	if d, err := strconv.ParseFloat(seconds, 64); err == nil && d > 0 {
 		return d
 	}
 	for k, v := range tags {

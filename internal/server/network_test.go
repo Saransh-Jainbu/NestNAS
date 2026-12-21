@@ -90,3 +90,33 @@ func TestNoteClientRemembersUserAndDevice(t *testing.T) {
 		t.Fatalf("%+v %v", c, ok)
 	}
 }
+
+func TestParseWifiPorts(t *testing.T) {
+	out := `
+Hardware Port: Ethernet Adapter (en3)
+Device: en3
+Ethernet Address: aa:bb:cc:00:00:01
+
+Hardware Port: Thunderbolt Bridge
+Device: bridge0
+Ethernet Address: aa:bb:cc:00:00:02
+
+Hardware Port: Wi-Fi
+Device: en0
+Ethernet Address: aa:bb:cc:00:00:03
+
+Hardware Port: AirPort
+Device: en7
+Ethernet Address: aa:bb:cc:00:00:04
+
+VLAN Configurations
+===================
+`
+	got := parseWifiPorts(out)
+	if len(got) != 2 || !got["en0"] || !got["en7"] || got["en3"] {
+		t.Fatalf("only Wi-Fi and AirPort ports count: %v", got)
+	}
+	if len(parseWifiPorts("")) != 0 {
+		t.Fatal("empty output must give no Wi-Fi devices")
+	}
+}

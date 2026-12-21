@@ -133,8 +133,27 @@ func (s *Server) dav(h davHandler) http.HandlerFunc {
 			http.Error(w, "storage error", 500)
 			return
 		}
-		rel := path.Clean("/" + strings.TrimPrefix(r.URL.Path, davPrefix))
-		h(w, r, u, root, rel)
+		raw := "/" + strings.TrimPrefix(strings.TrimPrefix(r.URL.Path, davPrefix), "/")
+		mutation := r.Method == "MOVE" || r.Method == "COPY" || r.Method == "DELETE"
+		if mutation {
+			s.shareMu.Lock()
+			defer s.shareMu.Unlock()
+		}
+		// Only shared reads need to pin grants during a long download.
+		handled := func() bool {
+			if mutation {
+				return s.davFolderShares(w, r, u, root, raw, h)
+			}
+			// Let go of the lock when the transfer starts, not when it ends (see share_lock.go).
+			s.shareMu.RLock()
+			lock := &releaseOnce{fn: s.shareMu.RUnlock}
+			defer lock.release()
+			sw, sr := streaming(w, r, lock)
+			return s.davFolderShares(sw, sr, u, root, raw, h)
+		}()
+		if !handled {
+			h(w, r, u, root, path.Clean(raw))
+		}
 	}
 }
 
@@ -259,19 +278,29 @@ func (s *Server) davPropfind(w http.ResponseWriter, r *http.Request, u config.Us
 	w.Header().Set("Content-Type", `application/xml; charset="utf-8"`)
 	w.WriteHeader(http.StatusMultiStatus)
 	fmt.Fprint(w, `<?xml version="1.0" encoding="utf-8"?><D:multistatus xmlns:D="DAV:">`)
-	s.davProps(w, hrefFor(rel, fi.IsDir()), fi, s.plainSize(abs, fi), avail, used)
+	s.davProps(w, davSharedHref(r, rel, fi.IsDir()), fi, s.plainSize(abs, fi), avail, used)
 	if fi.IsDir() && r.Header.Get("Depth") != "0" {
+		if rel == "/" {
+			for _, share := range s.st.FolderShares(u.Name) {
+				if share.Recipient == u.Name && share.Accepted {
+					if collection := sharedDAVCollection(root); collection != "" {
+						davVirtualProps(w, collection, path.Base(collection))
+					}
+					break
+				}
+			}
+		}
 		des, _ := os.ReadDir(abs)
 		for _, d := range des {
 			n := d.Name()
-			if abs == root && internalName(n) || strings.HasPrefix(n, ".") && strings.HasSuffix(n, ".part") {
+			if sharedRequest(r) && !validSharedName(n) || abs == root && internalName(n) || strings.HasPrefix(n, ".") && strings.HasSuffix(n, ".part") {
 				continue
 			}
 			info, err := d.Info()
 			if err != nil || info.Mode()&os.ModeSymlink != 0 {
 				continue
 			}
-			s.davProps(w, hrefFor(path.Join(rel, n), info.IsDir()), info, s.plainSize(filepath.Join(abs, n), info), avail, used)
+			s.davProps(w, davSharedHref(r, path.Join(rel, n), info.IsDir()), info, s.plainSize(filepath.Join(abs, n), info), avail, used)
 		}
 	}
 	fmt.Fprint(w, `</D:multistatus>`)
@@ -281,7 +310,7 @@ func (s *Server) davProppatch(w http.ResponseWriter, r *http.Request, u config.U
 	_, _ = io.Copy(io.Discard, io.LimitReader(r.Body, 1<<20))
 	w.Header().Set("Content-Type", `application/xml; charset="utf-8"`)
 	w.WriteHeader(http.StatusMultiStatus)
-	fmt.Fprintf(w, `<?xml version="1.0" encoding="utf-8"?><D:multistatus xmlns:D="DAV:"><D:response><D:href>%s</D:href><D:propstat><D:prop/><D:status>HTTP/1.1 200 OK</D:status></D:propstat></D:response></D:multistatus>`, xmlText(hrefFor(rel, false)))
+	fmt.Fprintf(w, `<?xml version="1.0" encoding="utf-8"?><D:multistatus xmlns:D="DAV:"><D:response><D:href>%s</D:href><D:propstat><D:prop/><D:status>HTTP/1.1 200 OK</D:status></D:propstat></D:response></D:multistatus>`, xmlText(davSharedHref(r, rel, false)))
 }
 
 // ---------- PUT ----------
@@ -305,7 +334,7 @@ func (s *Server) davPut(w http.ResponseWriter, r *http.Request, u config.User, r
 	used := s.usedBytes(u.Name, root, true) // the file being replaced stays, as a version
 	remaining := u.QuotaBytes - used
 	if remaining <= 0 || (r.ContentLength > 0 && r.ContentLength > remaining) {
-		http.Error(w, "Not enough space left in your NAS allowance", http.StatusInsufficientStorage)
+		http.Error(w, quotaMessage(r), http.StatusInsufficientStorage)
 		return
 	}
 	if free, ok := diskFree(root); ok && r.ContentLength > 0 && free < uint64(r.ContentLength)+uint64(config.GB/20) {
@@ -341,7 +370,7 @@ func (s *Server) davPut(w http.ResponseWriter, r *http.Request, u config.User, r
 	if err != nil || n > remaining {
 		os.Remove(tmp.Name())
 		if err == nil {
-			http.Error(w, "Not enough space left in your NAS allowance", http.StatusInsufficientStorage)
+			http.Error(w, quotaMessage(r), http.StatusInsufficientStorage)
 		} else if errors.Is(err, errDiskFull) {
 			http.Error(w, "The laptop's disk is nearly full", http.StatusInsufficientStorage)
 		} else {
@@ -353,7 +382,7 @@ func (s *Server) davPut(w http.ResponseWriter, r *http.Request, u config.User, r
 	if err := s.commitUpload(u, root, tmp.Name(), abs, n); err != nil {
 		os.Remove(tmp.Name())
 		if errors.Is(err, errOverQuota) {
-			http.Error(w, "Not enough space left in your NAS allowance", http.StatusInsufficientStorage)
+			http.Error(w, quotaMessage(r), http.StatusInsufficientStorage)
 		} else {
 			http.Error(w, "can't save file", 500)
 		}
@@ -425,7 +454,7 @@ func davDest(r *http.Request) (string, bool) {
 
 // davTarget validates a MOVE/COPY and clears the way for the destination.
 // Returns src, dst absolute paths and whether the destination already existed.
-func (s *Server) davTarget(w http.ResponseWriter, r *http.Request, root, rel string) (src, dst string, existed, ok bool) {
+func (s *Server) davTarget(w http.ResponseWriter, r *http.Request, user, root, rel string) (src, dst string, existed, ok bool) {
 	srcAbs, ok1 := davPath(root, rel)
 	drel, ok2 := davDest(r)
 	if !ok1 || !ok2 {
@@ -441,7 +470,7 @@ func (s *Server) davTarget(w http.ResponseWriter, r *http.Request, root, rel str
 		http.NotFound(w, r)
 		return
 	}
-	if dstAbs == srcAbs || strings.HasPrefix(dstAbs, srcAbs+string(filepath.Separator)) {
+	if strings.HasPrefix(srcAbs, dstAbs+string(filepath.Separator)) || dstAbs == srcAbs || strings.HasPrefix(dstAbs, srcAbs+string(filepath.Separator)) {
 		http.Error(w, "can't move a folder into itself", http.StatusForbidden)
 		return
 	}
@@ -459,6 +488,7 @@ func (s *Server) davTarget(w http.ResponseWriter, r *http.Request, root, rel str
 			http.Error(w, "can't replace destination", 500)
 			return
 		}
+		s.revokeShares(user, root, relOf(root, dstAbs))
 	}
 	return srcAbs, dstAbs, existed, true
 }
@@ -472,7 +502,7 @@ func davDone(w http.ResponseWriter, existed bool) {
 }
 
 func (s *Server) davMove(w http.ResponseWriter, r *http.Request, u config.User, root, rel string) {
-	src, dst, existed, ok := s.davTarget(w, r, root, rel)
+	src, dst, existed, ok := s.davTarget(w, r, u.Name, root, rel)
 	if !ok {
 		return
 	}
@@ -498,12 +528,12 @@ func (s *Server) davCopy(w http.ResponseWriter, r *http.Request, u config.User, 
 		}
 		release, fits := s.reserve(u, root, size)
 		if !fits {
-			http.Error(w, "Not enough space left in your NAS allowance", http.StatusInsufficientStorage)
+			http.Error(w, quotaMessage(r), http.StatusInsufficientStorage)
 			return
 		}
 		defer release()
 	}
-	src, dst, existed, ok := s.davTarget(w, r, root, rel)
+	src, dst, existed, ok := s.davTarget(w, r, u.Name, root, rel)
 	if !ok {
 		return
 	}

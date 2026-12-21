@@ -284,3 +284,111 @@ h3 { font-size: 1.05rem; }
 @media (prefers-reduced-motion: reduce) {
   html { scroll-behavior: auto; }
 }
+
+/* How it works */
+.how-it-works {
+  list-style: none;
+  counter-reset: how-step;
+  padding: 0;
+  margin: 24px 0 0;
+}
+
+.how-it-works > li {
+  counter-increment: how-step;
+  position: relative;
+  padding: 0 0 24px 56px;
+  min-width: 0;
+}
+
+.how-it-works > li::before {
+  content: counter(how-step);
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 36px;
+  height: 36px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  background: var(--surface-2);
+  border: 1px solid var(--line-2);
+  color: var(--accent);
+  font-weight: 600;
+}
+
+.how-it-works > li:not(:last-child)::after {
+  content: "";
+  position: absolute;
+  top: 42px;
+  bottom: 6px;
+  left: 18px;
+  width: 1px;
+  background: var(--line-2);
+}
+
+.how-it-works > li:last-child {
+  padding-bottom: 0;
+}
+
+.how-content {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  padding: 24px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.how-content h3 {
+  margin: 0 0 12px;
+}
+
+.how-content p {
+  color: var(--muted);
+  margin: 0 0 12px;
+}
+
+.how-commands {
+  display: grid;
+  gap: 12px;
+  margin: 16px 0;
+  min-width: 0;
+}
+
+.how-commands .cmd-row {
+  grid-template-columns: minmax(0, 160px) minmax(0, 1fr);
+}
+
+.how-content .shot {
+  margin-top: 16px;
+  max-width: 100%;
+}
+
+@media (max-width: 700px) {
+  .how-commands .cmd-row {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 6px;
+  }
+}
+
+@media (max-width: 640px) {
+  .how-it-works > li {
+    padding-left: 40px;
+    padding-bottom: 16px;
+  }
+
+  .how-it-works > li::before {
+    width: 28px;
+    height: 28px;
+    font-size: 0.85rem;
+  }
+
+  .how-it-works > li:not(:last-child)::after {
+    top: 34px;
+    left: 14px;
+  }
+
+  .how-content {
+    padding: 14px;
+  }
+}

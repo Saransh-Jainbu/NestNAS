@@ -1,4 +1,47 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">NestNAS</string>
+
+    <!-- Pairing screen -->
+    <string name="logo_description">NestNAS logo</string>
+    <string name="setup_how">On the computer running NestNAS, open Connect &amp; security and scan the Android app code. The phone must be on the same Wi-Fi.</string>
+    <string name="scan_qr_code">Scan QR code</string>
+    <string name="type_address">Or type the address it shows</string>
+    <string name="address_hint" translatable="false">https://192.168.1.5:8443</string>
+    <string name="connect">Connect</string>
+
+    <!-- Connecting and pairing dialogs -->
+    <string name="bad_address">That doesn\'t look like a NestNAS address.</string>
+    <string name="connecting_to">Connecting to %1$s…</string>
+    <string name="wrong_nas_title">This isn\'t the right NAS</string>
+    <string name="wrong_nas_message">The code you scanned belongs to a different NestNAS than the one at %1$s. Scan the code again on your computer.</string>
+    <string name="connect_to_nas_title">Connect to this NAS?</string>
+    <string name="replaces_current_nas">This replaces the NAS you use now (%1$s).\n\n</string>
+    <string name="link_asks_to_connect">A link asks NestNAS to connect to %1$s. Only continue if you just scanned the code on your own computer.</string>
+    <string name="is_this_your_nas_title">Is this your NAS?</string>
+    <string name="check_fingerprint">Check that this fingerprint of %1$s matches the one in Connect &amp; security on your computer:\n\n%2$s</string>
+    <string name="it_matches">It matches</string>
+    <string name="cancel">Cancel</string>
+    <string name="cant_reach_title">Can\'t reach NestNAS</string>
+    <string name="cant_reach_message">Couldn\'t connect to %1$s. Check that this phone is on the same Wi-Fi as the computer running NestNAS, and that NestNAS is running.\n\n(%2$s)</string>
+    <string name="something_went_wrong">Something went wrong</string>
+    <string name="not_a_nestnas_code">That isn\'t a NestNAS code.</string>
+    <string name="scanner_unavailable">The scanner isn\'t available on this phone. Type the address instead.</string>
+
+    <!-- Dashboard problems -->
+    <string name="unknown_certificate">The NAS at %1$s showed a certificate this app doesn\'t know. If you reinstalled NestNAS, pair again.</string>
+    <string name="no_app_for_link">No app can open that link.</string>
+    <string name="no_app_for_files">No app can pick files.</string>
+    <string name="try_again">Try again</string>
+    <string name="use_another_nas">Use another NAS</string>
+    <string name="couldnt_reach">Couldn\'t reach NestNAS at %1$s. Check that this phone is on the same Wi-Fi as the computer running NestNAS.</string>
+    <string name="ok">OK</string>
+
+    <!-- Downloads -->
+    <string name="save_from_computer">Save this from NestNAS on your computer.</string>
+    <string name="downloading">Downloading…</string>
+    <string name="saved_to_downloads">Saved to Downloads: %1$s</string>
+    <string name="download_failed">Download failed: %1$s</string>
+    <string name="nas_answered">the NAS answered %1$d</string>
+    <string name="no_space_in_downloads">no space in Downloads</string>
 </resources>

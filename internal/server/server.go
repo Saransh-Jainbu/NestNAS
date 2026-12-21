@@ -39,6 +39,7 @@ type Server struct {
 	Version string
 	Port    int
 
+	shareMu      sync.RWMutex // keep grant resolution and filesystem changes in sync
 	mu           sync.Mutex
 	sessions     map[string]session
 	fails        map[string][]time.Time // ip -> recent failed logins
@@ -109,6 +110,10 @@ func New(st *config.Store, version string, port int) *Server {
 	m.HandleFunc("/api/me", s.authed(s.me))
 	m.HandleFunc("/api/password", s.authed(s.changePassword))
 	m.HandleFunc("/api/list", s.authed(s.list))
+	m.HandleFunc("/api/folder-shares", s.authed(s.shareMutation(s.folderShares)))
+	m.HandleFunc("/api/folder-shares/revoke", s.authed(s.shareMutation(s.revokeFolderShare)))
+	m.HandleFunc("/api/folder-shares/respond", s.authed(s.shareMutation(s.respondFolderShare)))
+	m.HandleFunc("/api/shared-files", s.authed(s.sharedFiles))
 	m.HandleFunc("/api/download", s.authed(s.download))
 	m.HandleFunc("/api/upload", s.authed(s.upload))
 	m.HandleFunc("/api/view", s.authed(s.view))
@@ -152,13 +157,14 @@ func New(st *config.Store, version string, port int) *Server {
 	m.HandleFunc("/api/trash/delete", s.authed(s.trashDelete))
 	m.HandleFunc("/api/trash/empty", s.authed(s.trashEmpty))
 	m.HandleFunc("/api/mkdir", s.authed(s.mkdir))
-	m.HandleFunc("/api/delete", s.authed(s.remove))
-	m.HandleFunc("/api/rename", s.authed(s.rename))
-	m.HandleFunc("/api/move", s.authed(s.moveItems))
+	m.HandleFunc("/api/delete", s.authed(s.shareMutation(s.remove)))
+	m.HandleFunc("/api/rename", s.authed(s.shareMutation(s.rename)))
+	m.HandleFunc("/api/move", s.authed(s.shareMutation(s.moveItems)))
 	m.HandleFunc("/api/storage", s.adminOnly(s.storageInfo))
 	m.HandleFunc("/api/storage/browse", s.adminOnly(s.storageBrowse))
 	m.HandleFunc("/api/storage/mkdir", s.adminOnly(s.storageMkdir))
 	m.HandleFunc("/api/storage/move", s.adminOnly(s.storageMoveStart))
+	m.HandleFunc("/api/devices", s.adminOnly(s.devices))
 	m.HandleFunc("/api/network", s.adminOnly(s.network))
 	m.HandleFunc("/api/about", s.authed(s.about))
 	m.HandleFunc("/api/qr", s.authed(s.qrCode))

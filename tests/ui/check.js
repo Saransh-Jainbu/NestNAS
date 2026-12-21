@@ -35,6 +35,62 @@ async function post(request, api, data) {
   if (!r.ok()) throw new Error(`${api}: ${r.status()} ${await r.text()}`);
 }
 
+// Goes through the first-time setup like a new owner does, on a phone-sized window: every step
+// must fit the screen, refuse bad answers, and end on the page that helps to connect a device.
+async function checkSetup(browser, store) {
+  const context = await browser.newContext({ viewport: SIZES.phone, reducedMotion: "reduce", bypassCSP: true });
+  const page = await context.newPage();
+  page.on("pageerror", e => failures.push(`setup: script error: ${e.message}`));
+  const look = async name => {
+    await page.waitForTimeout(300);
+    await page.screenshot({ path: path.join(OUT, `setup-${name}.png`), fullPage: true });
+    const cut = await page.evaluate(() => [...document.querySelectorAll(".auth *:not(svg *)")].filter(e => { const r = e.getBoundingClientRect(); return r.width > 1 && r.right > document.documentElement.clientWidth + 1; }).length);
+    if (cut) failures.push(`setup ${name}: ${cut} element(s) cut off at the right`);
+    await page.addScriptTag({ path: AXE });
+    const found = await page.evaluate(() => axe.run(document, { runOnly: ["wcag2a", "wcag2aa"] }));
+    found.violations.forEach(v => failures.push(`setup ${name}: ${v.id}: ${v.help} [${v.nodes.length}]`));
+  };
+  const refused = async (name, text) => {
+    const got = await page.locator(".step:not([hidden]) .err").textContent();
+    if (!got.includes(text)) failures.push(`setup ${name}: expected "${text}", got "${got}"`);
+  };
+  await page.goto(URL);
+  await page.waitForSelector("#p");
+  await look("1-account");
+  await page.fill("#u", "tester");
+  await page.fill("#p", "ui-check-password");
+  await page.fill("#p2", "something else");
+  await page.press("#p2", "Enter");
+  await refused("account", "don't match");
+  await page.fill("#p2", "ui-check-password");
+  await page.press("#p2", "Enter");
+
+  await page.click("#pick"); // the folder browser, starting at the home folder
+  await page.waitForSelector(".modal-ov .dirrow, .modal-ov #list .mute");
+  await page.click(".modal-ov #ok");
+  await page.waitForSelector("#places input:checked");
+  await look("2-storage");
+  await page.fill("#q", "99999999");
+  await page.click(".step:not([hidden]) button[type=submit]");
+  await refused("storage", "more than the free space");
+  await page.fill("#q", "0.5");
+  await page.click(".step:not([hidden]) button[type=submit]");
+
+  await look("3-encryption");
+  await page.click("#go");
+  await refused("encryption", "at least 12 characters");
+  await page.click(".pick:has(input[name=enc][value='0'])");
+  await page.click("#go");
+  await page.waitForSelector("#done");
+  await page.waitForTimeout(600);
+  await look("4-connect");
+  for (const kind of ["iphone", "computer"]) { await page.click(`[data-k=${kind}]`); await look("4-connect-" + kind); }
+  await page.click("#done");
+  await page.waitForSelector("main .empty");
+  if (!fs.existsSync(path.join(store, "users", "tester"))) failures.push("setup: the chosen folder was not used");
+  await context.close();
+}
+
 async function checkView(browser, size, theme) {
   const context = await browser.newContext({
     viewport: SIZES[size], colorScheme: theme, reducedMotion: "reduce",
@@ -82,16 +138,15 @@ async function checkView(browser, size, theme) {
 (async () => {
   fs.rmSync(OUT, { recursive: true, force: true });
   fs.mkdirSync(OUT);
+  fs.mkdirSync(path.join(home, "store"));
   const server = spawn(BIN, ["serve", "--home", path.join(home, "home"), "--port", String(PORT),
-    "--tls-port", String(PORT + 1), "--setup-port", String(PORT + 2), "--listen", "127.0.0.1"], { stdio: "ignore" });
+    "--tls-port", String(PORT + 1), "--setup-port", String(PORT + 2), "--listen", "127.0.0.1"], { stdio: "ignore", env: { ...process.env, HOME: path.join(home, "store") } });
   let browser;
   try {
     await waitForServer();
     browser = await chromium.launch();
-    const setup = await browser.newContext();
-    const store = path.join(home, "store");
-    await post(setup.request, "api/setup", { username: "tester", password: "ui-check-password", quota_gb: 1, storage_path: store });
-    await setup.close();
+    const store = path.join(home, "store"); // the server's home folder, see below
+    await checkSetup(browser, store);
     const files = path.join(store, "users", "tester");
     fs.mkdirSync(path.join(files, "documents"), { recursive: true });
     fs.writeFileSync(path.join(files, "a-long-file-name-to-test-narrow-screens-without-spaces.txt"), "hello\n");

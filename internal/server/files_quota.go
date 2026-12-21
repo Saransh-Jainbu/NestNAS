@@ -129,6 +129,10 @@ func (g *diskGuard) Read(p []byte) (int, error) {
 func (s *Server) revokeShares(user, root, rel string) {
 	gone := strings.ToLower(rel)
 	_ = s.st.RemoveShares(user, func(p string) bool {
+		// Exact grants end even if a concurrent upload recreates the old path.
+		if p == rel || strings.HasPrefix(p, rel+"/") {
+			return true
+		}
 		low := strings.ToLower(p)
 		if low != gone && !strings.HasPrefix(low, gone+"/") {
 			return false

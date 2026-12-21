@@ -14,7 +14,7 @@ make test      # go vet + go test
 make lint      # golangci-lint (.golangci.yml) for Linux, Windows and macOS
 make smoke     # end-to-end tests (scripts/smoke.sh): runs a real server TWICE, plain and SMOKE_ENCRYPT=1
 make dist      # cross-compile + SHA256SUMS
-make desktop   # native window (needs libgtk-3-dev libwebkit2gtk-4.0-dev)
+make desktop   # native window (needs libgtk-3-dev libwebkit2gtk-4.1-dev)
 ```
 
 Run `make test && make smoke` before saying anything works. Both must pass. Also check cross-compiles, since Unix-only calls (e.g. `syscall.Stat_t`) silently break Windows and no test notices:
@@ -26,21 +26,39 @@ for t in windows/amd64 darwin/amd64 linux/arm64; do GOOS=${t%/*} GOARCH=${t#*/} 
 
 On Windows, run the same tests natively in Git Bash: `go vet ./... && go test ./...`, then `go build -o nestnas.exe . && ./scripts/smoke.sh ./nestnas.exe` (and again with `SMOKE_ENCRYPT=1`). `smoke.sh` detects Git Bash and handles the differences (paths, Schannel curl, ACLs instead of mode bits). CI runs this on `windows-latest`.
 
+## Workflow: fork, branch, pull request
+
+Everyone except the maintainer works from a fork. Never push to `Saransh-Jainbu/NestNAS` directly, and never to its `main`.
+
+```bash
+gh repo fork Saransh-Jainbu/NestNAS --clone && cd NestNAS    # or fork on github.com and clone your fork
+git remote add upstream https://github.com/Saransh-Jainbu/NestNAS.git   # `gh repo fork` already adds it as `upstream`
+git fetch upstream && git switch -c fix/123-short-name upstream/main      # a new branch from the latest main
+```
+
+1. **Get the issue first.** Comment on it and wait to be assigned (see [CONTRIBUTING.md](.github/CONTRIBUTING.md#pull-requests)). One assigned issue at a time. An AI agent works on an issue its human has been assigned; it does not pick one up on its own.
+2. **One branch per issue**, named `feat/<issue>-name` or `fix/<issue>-name`. Keep it up to date with `git fetch upstream && git rebase upstream/main`, or merge `upstream/main` if the branch is shared.
+3. **Check before you push:** `make lint && make test && make smoke` (and the cross-compiles under Commands).
+4. **Push to your fork and open the pull request against `Saransh-Jainbu/NestNAS` `main`.** Write `Fixes #<issue>`, fill in `.github/pull_request_template.md` honestly (what you could and could not test, a screenshot for UI changes), and state AI assistance in its AI-use section.
+5. **Review:** answer comments with new commits on the same branch. Don't open a second PR for the same issue. The maintainer squash-merges, and the branch can then be deleted.
+
 ## Layout
 
 ```
 main.go                 command line entry point (it stays at the root for `go install`)
 install.sh, install.ps1 one-line installers (their URLs are published; keep them at the root)
+Dockerfile, docker-compose.yml  the container image (Linux, host networking); .github/workflows/docker.yml builds, tests and publishes it
 pkg/app                 public, stdlib-only API to embed the server (used by desktop/)
 android/                Android app (WebView, QR pairing, pinned NestNAS CA); built in CI
 desktop/                native window (separate Go module, Wails) and its .deb packaging
 internal/
-  cli/                  the commands: serve, service, user reset-password, restart after an update
+  cli/                  the commands: serve, setup (finish first setup in a terminal), service, user reset-password, restart after an update
   server/               HTTP API and dashboard hosting (one package, files grouped by prefix):
     server.go             Server struct, routes, middleware, JSON helpers
     auth.go               sessions, setup, login, /api/me, password
     users.go              user accounts and quotas (admin)
-    system.go             addresses and the Connect & security tab data
+    system.go             the Connect & security tab data
+    connect.go            which address to show first, firewall hint, which devices got through
     about.go              About NestNAS, check for and install updates
     static.go             fonts, icons, web-app manifest
     files*.go             file manager: list/upload/download, move, trash, versions,
@@ -88,7 +106,7 @@ New server code goes in the file whose prefix matches its area; start a new pref
 ## Hard constraints
 
 - **Go 1.27** (`go.mod` says 1.27.5; CI and releases build with that version). Keep it on a supported Go release (the newest two get security fixes): releases ship Go's own TLS and HTTP code, so an old toolchain means unpatched downloads.
-- **Stdlib only in the root module.** Zero dependencies is a feature (tiny audit surface, trivial builds). The native desktop app lives in its own module `desktop/` (Wails v2.17, WebKitGTK 4.0 on Linux) and imports the core only through the public `pkg/app` package; `internal/` stays private. Never add Wails or other dependencies to the root `go.mod`.
+- **Stdlib only in the root module.** Zero dependencies is a feature (tiny audit surface, trivial builds). The native desktop app lives in its own module `desktop/` (Wails v2.17, WebKitGTK 4.1 on Linux, build tag `webkit2_41`) and imports the core only through the public `pkg/app` package; `internal/` stays private. Never add Wails or other dependencies to the root `go.mod`.
 - **No separate frontend build.** The dashboard UI stays vanilla JS in `internal/web/index.html`. No npm, no bundler. (npm is used only by the website in `site/` and by the browser checks in `tests/ui/`, which are test tooling and ship nothing.)
 - **Beginner-first.** Any new feature must be usable from the web UI. Error messages are plain English, not Go errors.
 - Cross-platform: `GOOS=windows`/`darwin` must still compile (use build tags like `storage_disk_unix.go`/`storage_disk_windows.go`). Building macOS arm64 can fail on very old local Go toolchains; rely on CI for that target.
@@ -127,7 +145,7 @@ New server code goes in the file whose prefix matches its area; start a new pref
 
 ## Unplugged drive: sign-in must still work
 
-`storageExempt()` (encryption_api.go) lists the calls that work while the storage drive is missing (`/api/me`, `/api/system`, `/api/monitor`, `/api/vault`, `/api/password`); everything else returns 503. `me` answers with `storage_ok:false` instead of failing, and the dashboard shows a "drive not connected" screen for storage tabs while Settings, Connect & security, Network and Health keep working. Never make `/api/me` depend on the drive again: that made the dashboard fail to load after sign-in. `driveInfo` must report nothing for a missing drive (its path would otherwise map to the laptop's own disk).
+`storageExempt()` (encryption_api.go) lists the calls that work while the storage drive is missing (sign-in, settings, Connect & security, Network, Health, updates and the storage picker); everything else returns 503. `me` answers with `storage_ok:false` instead of failing, and the dashboard shows a "drive not connected" screen for storage tabs while Settings, Connect & security, Network and Health keep working. Never make `/api/me` depend on the drive again: that made the dashboard fail to load after sign-in. `driveInfo` must report nothing for a missing drive (its path would otherwise map to the laptop's own disk).
 
 ## Smart search and people (`internal/vision`, `photos_models.go`, `photos_index.go`, `photos_people.go`, `search.go`)
 
@@ -145,6 +163,15 @@ New server code goes in the file whose prefix matches its area; start a new pref
 - `/api/move` renames inside one user's folder: never overwrite (a taken name gets " (2)"), refuse moving a folder into itself, and carry share links (`MoveSharePaths`) and file versions (`moveVersionHistory`) along.
 - Changing the storage location copies **only NestNAS's own entries** (`users`, `.nestnas-id`, `.nestnas-vault`), never other files in the same folder, keeps hard links where the drive allows (`fileKey`), verifies file count and bytes, then switches the config. While it runs `isMoving()` makes `storageOK()` false (without the relocation scan) and file API calls answer 503 with `storageMovingMsg`; uploads are counted in `activeWrites` and the move waits for them. The old copy is deleted only when asked, and only those entries.
 - Removed on purpose (don't bring back without a real need and tests): one-click Docker apps (untested, and Vaultwarden needs HTTPS) and public `/sites/` hosting.
+
+## First run (`viewSetup`, `viewConnect` in index.html, `connect.go`, `internal/cli/browser.go`)
+
+- Setup is three short steps, then the recovery key (if encrypted), then `viewConnect`: QR codes for one kind of device at a time, with a live "connected" line from `/api/devices`. `tests/ui/check.js` walks through it; keep that passing, including its accessibility checks.
+- The first address in `urls` goes into the QR codes, so its order matters: `reachableIPs` puts the home network before virtual adapters, VPNs and Tailscale.
+- `/api/devices` is polled every few seconds. It must not run commands or scan the drive.
+- `openBrowser` runs only on first start from a terminal with a screen, never for a service or over SSH.
+- Connection help lives in one place, `connectHelp()`; the guide has the same list.
+- Desktop app: closing the window asks before stopping a server it started itself. Logging out (SIGTERM) must never ask.
 
 ## Network tab (`network.go`)
 
@@ -171,7 +198,7 @@ New server code goes in the file whose prefix matches its area; start a new pref
 
 - Nothing contacts GitHub on its own: only an admin pressing **Check for updates** (cached 10 min). Keep it that way; don't add background checks or telemetry.
 - Install downloads this OS/arch's release file (`update.AssetName`, must match the names in the Makefile's `dist`) and `SHA256SUMS`, refuses on any mismatch, writes a temp file next to the program and renames it into place (Windows: the running .exe is renamed to `.old` first). Then `main` closes the listeners and `restartSelf` re-execs (same PID on Unix, so systemd/launchd keep tracking it).
-- Only the CLI binary offers install (`EnableSelfUpdate` from `main.go`); the desktop app and development builds (version not `vX.Y.Z`) only link to the release. Sessions are in memory, so everyone signs in again; encrypted storage locks unless auto-unlock is on (the UI warns).
+- Only the CLI binary offers install (`EnableSelfUpdate`, called from `internal/cli/serve.go`); the desktop app and development builds (version not `vX.Y.Z`) only link to the release. Sessions are in memory, so everyone signs in again; encrypted storage locks unless auto-unlock is on (the UI warns).
 - Renaming a release file breaks updates for older versions: keep the names stable.
 
 ## Dashboard tabs
@@ -196,7 +223,7 @@ Tabs have addresses (`#files`, `#connect`, `#account`…), so reload and back/fo
 - **WebDAV** (`dav.go`): in-house, HTTP Basic with the NestNAS login (successful logins cached 5 min; cleared on password change / user delete). All paths go through `davPath` (`fsx.Resolve` + the `.trash` block); DELETE and overwrite-by-MOVE/COPY go to the trash; PUT/COPY enforce quota. Keep the `dav:` smoke checks green. A real client check: `gio mount davs://user@host:8443/dav/` (needs the CA trusted).
 - **Trash** (`files_trash.go`): deleting moves to `<user>/.trash/<id>/{item,meta.json}`. `.trash` is unreachable through normal path APIs (`inTrash` in `resolve`), hidden from listings, excluded from zips, and counts toward quota until emptied.
 - **Previews** (`files_preview.go`): `/api/view` serves inline **only** extensions in `viewTypes` (fixed content type, `no-store`, CSP `sandbox` except PDF). **Never add `.html/.htm/.svg/.xml/.js`** (they can run script as the logged-in user; `TestViewAllowlist` guards this). `/api/thumb` decodes JPEG/PNG/GIF only, refuses > 80 megapixels, applies EXIF rotation, and keeps thumbnails in a memory-only LRU (never on disk, since storage may be encrypted).
-- **Backup** (`files_backup.go`): `/api/upload?backup=1` creates folders with `mkdirChain`, sets mtime from `mtime=`, skips identical (same size) files, and saves a different file with the same name as `name (2).ext` instead of overwriting. `/api/backup/check` returns which of ≤4000 `{path,size}` entries are missing. iOS Safari can't upload in the background; automatic phone backup would need a native app or Shortcuts.
+- **Backup** (`files_backup.go`): `/api/upload?backup=1` creates folders with `mkdirChain`, sets mtime from `mtime=`, and skips a file that is already stored with the same size and modified time, under its own name or a `name (n).ext` copy. Times up to 2 s apart count as equal (FAT32 keeps 2 s steps); without a usable mtime only size is compared. A different file with the same name is saved as `name (2).ext` instead of overwriting. `/api/backup/check` returns which of ≤4000 `{path,size,mtime}` entries are missing. iOS Safari can't upload in the background; automatic phone backup would need a native app or Shortcuts.
 - **Phones:** iOS **Files cannot do WebDAV** (only SMB), so never tell users to "Connect to Server" with an https:// address. The web app is installable ("Add to Home Screen": manifest and icon in `static.go`, meta tags in index.html).
 
 ## Conventions and gotchas

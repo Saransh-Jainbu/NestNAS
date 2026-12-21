@@ -7,6 +7,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -36,17 +37,18 @@ type Share struct {
 }
 
 type Config struct {
-	StoragePath   string  `json:"storage_path"`
-	StorageID     string  `json:"storage_id,omitempty"`     // random id also stored in <storage>/.nestnas-id
-	Encrypted     bool    `json:"encrypted,omitempty"`      // contents are encrypted at rest (see internal/vault)
-	AutoUnlock    bool    `json:"auto_unlock,omitempty"`    // key kept on this computer so it unlocks itself on start
-	SnapshotsAuto bool    `json:"snapshots_auto,omitempty"` // take a snapshot of every user daily
-	FacesOn       bool    `json:"faces_on,omitempty"`       // recognise people in photos
-	SmartModel    string  `json:"smart_model,omitempty"`    // photo-search model that is switched on ("" = off)
-	Converting    string  `json:"converting,omitempty"`     // "encrypt" or "decrypt" while existing files are being converted
-	StorageSub    string  `json:"storage_sub,omitempty"`    // storage folder relative to its drive, to find it again after re-plugging
-	Users         []User  `json:"users"`
-	Shares        []Share `json:"shares"`
+	StoragePath   string        `json:"storage_path"`
+	StorageID     string        `json:"storage_id,omitempty"`     // random id also stored in <storage>/.nestnas-id
+	Encrypted     bool          `json:"encrypted,omitempty"`      // contents are encrypted at rest (see internal/vault)
+	AutoUnlock    bool          `json:"auto_unlock,omitempty"`    // key kept on this computer so it unlocks itself on start
+	SnapshotsAuto bool          `json:"snapshots_auto,omitempty"` // take a snapshot of every user daily
+	FacesOn       bool          `json:"faces_on,omitempty"`       // recognise people in photos
+	SmartModel    string        `json:"smart_model,omitempty"`    // photo-search model that is switched on ("" = off)
+	Converting    string        `json:"converting,omitempty"`     // "encrypt" or "decrypt" while existing files are being converted
+	StorageSub    string        `json:"storage_sub,omitempty"`    // storage folder relative to its drive, to find it again after re-plugging
+	Users         []User        `json:"users"`
+	Shares        []Share       `json:"shares"`
+	FolderShares  []FolderShare `json:"folder_shares,omitempty"`
 }
 
 type Store struct {
@@ -363,15 +365,23 @@ func (s *Store) DeleteUser(name string) error {
 	if s.c.Users[idx].Admin && admins <= 1 {
 		return ErrInvalid
 	}
-	s.c.Users = append(s.c.Users[:idx], s.c.Users[idx+1:]...)
-	keep := s.c.Shares[:0]
+	before := s.c
+	s.c.Users = slices.Delete(slices.Clone(s.c.Users), idx, idx+1)
+	keep := make([]Share, 0, len(s.c.Shares))
 	for _, sh := range s.c.Shares {
 		if sh.User != name {
 			keep = append(keep, sh)
 		}
 	}
 	s.c.Shares = keep
-	return s.save()
+	s.c.FolderShares = slices.DeleteFunc(slices.Clone(s.c.FolderShares), func(share FolderShare) bool {
+		return share.Owner == name || share.Recipient == name
+	})
+	if err := s.save(); err != nil {
+		s.c = before
+		return err
+	}
+	return nil
 }
 
 func (s *Store) AddShare(user, path string, ttl time.Duration) (Share, error) {
@@ -421,7 +431,11 @@ func (s *Store) RemoveShares(user string, gone func(path string) bool) error {
 			keep = append(keep, sh)
 		}
 	}
-	if len(keep) == len(s.c.Shares) {
+	before := len(s.c.FolderShares)
+	s.c.FolderShares = slices.DeleteFunc(s.c.FolderShares, func(sh FolderShare) bool {
+		return sh.Owner == user && gone("/"+sh.Path)
+	})
+	if len(keep) == len(s.c.Shares) && before == len(s.c.FolderShares) {
 		return nil
 	}
 	s.c.Shares = keep
@@ -433,6 +447,16 @@ func (s *Store) MoveSharePaths(user, from, to string) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	changed := false
+	for i, sh := range s.c.FolderShares {
+		if sh.Owner != user {
+			continue
+		}
+		p := "/" + sh.Path
+		if p == from || strings.HasPrefix(p, from+"/") {
+			s.c.FolderShares[i].Path = strings.TrimPrefix(to+p[len(from):], "/")
+			changed = true
+		}
+	}
 	for i, sh := range s.c.Shares {
 		if sh.User != user {
 			continue

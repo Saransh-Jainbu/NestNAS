@@ -133,6 +133,7 @@ func TestTrustedAddress(t *testing.T) {
 	if s2.trustedURL() != "https://myhome.duckdns.org:8443" {
 		t.Error("the certificate was not loaded after a restart")
 	}
+	stopTrustedLoop(s2) // it reads lanIPFn, which this test changes next
 
 	// A new address updates the record, without a new certificate.
 	issued := string(ca.Issued())
@@ -150,5 +151,20 @@ func TestTrustedAddress(t *testing.T) {
 	}
 	if s.TrustedCertificate(&tls.ClientHelloInfo{ServerName: "myhome.duckdns.org"}) != nil {
 		t.Error("turned off: the certificate must not be used")
+	}
+}
+
+// stopTrustedLoop makes the background loop EnableTrusted started do nothing from now on,
+// and waits out a tick already running, so the test can change the hooks the loop reads.
+func stopTrustedLoop(s *Server) {
+	for {
+		s.trust.mu.Lock()
+		s.trust.set.Name = ""
+		busy := s.trust.busy
+		s.trust.mu.Unlock()
+		if !busy {
+			return
+		}
+		time.Sleep(time.Millisecond)
 	}
 }

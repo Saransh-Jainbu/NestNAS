@@ -1,13 +1,13 @@
 #!/usr/bin/env bash
 # Build a Debian/Ubuntu package of NestNAS Desktop:  ./package-deb.sh [version]
-# Needs: go, libgtk-3-dev, libwebkit2gtk-4.0-dev, dpkg-deb
+# Needs: go, libgtk-3-dev, libwebkit2gtk-4.1-dev, dpkg-deb
 set -euo pipefail
 cd "$(dirname "$0")"
 VER=${1:-0.1.0}
 ROOT=$(mktemp -d); trap 'rm -rf "$ROOT"' EXIT
 mkdir -p "$ROOT/usr/bin" "$ROOT/usr/share/applications" "$ROOT/usr/share/icons/hicolor/256x256/apps" "$ROOT/DEBIAN" ../dist
 
-go build -tags production -ldflags "-s -w -X main.version=$VER" -o "$ROOT/usr/bin/nestnas-desktop" .
+go build -tags production,webkit2_41 -ldflags "-s -w -X main.version=$VER" -o "$ROOT/usr/bin/nestnas-desktop" .
 install -m 644 icon.png "$ROOT/usr/share/icons/hicolor/256x256/apps/nestnas.png"
 cat > "$ROOT/usr/share/applications/nestnas.desktop" <<DESK
 [Desktop Entry]
@@ -25,7 +25,7 @@ Version: $VER
 Section: net
 Priority: optional
 Architecture: $(dpkg --print-architecture)
-Depends: libgtk-3-0, libwebkit2gtk-4.0-37
+Depends: libgtk-3-0, libwebkit2gtk-4.1-0
 Maintainer: NestNAS contributors <noreply@example.com>
 Description: Turn any laptop into your own NAS / personal cloud
  NestNAS gives you a web file manager, photo backup and search, per-user

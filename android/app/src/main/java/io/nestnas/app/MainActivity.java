@@ -119,35 +119,35 @@ public class MainActivity extends Activity {
     private void connect(String addr, String fp, boolean ask) {
         String o = origin(addr);
         if (o == null) {
-            toast("That doesn't look like a NestNAS address.");
+            toast(getString(R.string.bad_address));
             return;
         }
-        toast("Connecting to " + o + "…");
+        toast(getString(R.string.connecting_to, o));
         new Thread(() -> {
             try {
                 byte[] der = Trust.fetchCA(o);
                 String got = Trust.sha256Hex(der);
                 runOnUiThread(() -> {
                     if (fp != null && !fp.isEmpty()) {
-                        if (!Trust.normFP(fp).equals(got)) alert("This isn't the right NAS", "The code you scanned belongs to a different NestNAS than the one at " + o + ". Scan the code again on your computer.");
+                        if (!Trust.normFP(fp).equals(got)) alert(getString(R.string.wrong_nas_title), getString(R.string.wrong_nas_message, o));
                         else if (!ask) save(o, der);
                         else new AlertDialog.Builder(this)
-                                .setTitle("Connect to this NAS?")
-                                .setMessage((base == null ? "" : "This replaces the NAS you use now (" + base + ").\n\n") + "A link asks NestNAS to connect to " + o + ". Only continue if you just scanned the code on your own computer.")
-                                .setPositiveButton("Connect", (d, w) -> save(o, der))
-                                .setNegativeButton("Cancel", null)
+                                .setTitle(R.string.connect_to_nas_title)
+                                .setMessage((base == null ? "" : getString(R.string.replaces_current_nas, base)) + getString(R.string.link_asks_to_connect, o))
+                                .setPositiveButton(R.string.connect, (d, w) -> save(o, der))
+                                .setNegativeButton(R.string.cancel, null)
                                 .show();
                         return;
                     }
                     new AlertDialog.Builder(this)
-                            .setTitle("Is this your NAS?")
-                            .setMessage((base == null ? "" : "This replaces the NAS you use now (" + base + ").\n\n") + "Check that this fingerprint of " + o + " matches the one in Connect & security on your computer:\n\n" + Trust.prettyFP(got))
-                            .setPositiveButton("It matches", (d, w) -> save(o, der))
-                            .setNegativeButton("Cancel", null)
+                            .setTitle(R.string.is_this_your_nas_title)
+                            .setMessage((base == null ? "" : getString(R.string.replaces_current_nas, base)) + getString(R.string.check_fingerprint, o, Trust.prettyFP(got)))
+                            .setPositiveButton(R.string.it_matches, (d, w) -> save(o, der))
+                            .setNegativeButton(R.string.cancel, null)
                             .show();
                 });
             } catch (Exception e) {
-                runOnUiThread(() -> alert("Can't reach NestNAS", "Couldn't connect to " + o + ". Check that this phone is on the same Wi-Fi as the computer running NestNAS, and that NestNAS is running.\n\n(" + e.getMessage() + ")"));
+                runOnUiThread(() -> alert(getString(R.string.cant_reach_title), getString(R.string.cant_reach_message, o, e.getMessage())));
             }
         }).start();
     }
@@ -156,7 +156,7 @@ public class MainActivity extends Activity {
         try {
             ca = Trust.parse(der);
         } catch (Exception e) {
-            alert("Something went wrong", e.getMessage());
+            alert(getString(R.string.something_went_wrong), e.getMessage());
             return;
         }
         prefs.edit().putString("base", o).putString("ca", Base64.encodeToString(der, Base64.NO_WRAP)).apply();
@@ -205,33 +205,34 @@ public class MainActivity extends Activity {
 
         ImageView logo = new ImageView(this);
         logo.setImageResource(R.mipmap.ic_launcher);
+        logo.setContentDescription(getString(R.string.logo_description));
         col.addView(logo, new LinearLayout.LayoutParams(dp(96), dp(96)));
-        TextView title = text("NestNAS", 26, INK);
+        TextView title = text(getString(R.string.app_name), 26, INK);
         title.setGravity(Gravity.CENTER);
         col.addView(title);
-        TextView how = text("On the computer running NestNAS, open Connect & security and scan the Android app code. The phone must be on the same Wi-Fi.", 15, MUTE);
+        TextView how = text(getString(R.string.setup_how), 15, MUTE);
         how.setGravity(Gravity.CENTER);
         col.addView(how);
 
         Button scan = new Button(this);
-        scan.setText("Scan QR code");
+        scan.setText(R.string.scan_qr_code);
         scan.setOnClickListener(v -> scan());
         LinearLayout.LayoutParams full = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
         full.topMargin = dp(20);
         col.addView(scan, full);
 
-        TextView or = text("Or type the address it shows", 14, MUTE);
+        TextView or = text(getString(R.string.type_address), 14, MUTE);
         or.setPadding(0, dp(28), 0, 0);
         col.addView(or);
         EditText addr = new EditText(this);
-        addr.setHint("https://192.168.1.5:8443");
+        addr.setHint(R.string.address_hint);
         addr.setTextColor(INK);
         addr.setHintTextColor(MUTE);
         addr.setSingleLine();
         addr.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_URI);
         col.addView(addr, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
         Button go = new Button(this);
-        go.setText("Connect");
+        go.setText(R.string.connect);
         go.setOnClickListener(v -> connect(addr.getText().toString(), null, false));
         col.addView(go, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
 
@@ -253,10 +254,10 @@ public class MainActivity extends Activity {
                     } else if (raw.startsWith("https://") || raw.startsWith("http://")) {
                         connect(raw, null, false);
                     } else {
-                        toast("That isn't a NestNAS code.");
+                        toast(getString(R.string.not_a_nestnas_code));
                     }
                 })
-                .addOnFailureListener(e -> toast("The scanner isn't available on this phone. Type the address instead."));
+                .addOnFailureListener(e -> toast(getString(R.string.scanner_unavailable)));
     }
 
     // ---------- the dashboard ----------
@@ -283,7 +284,7 @@ public class MainActivity extends Activity {
                     h.proceed();
                 } else {
                     h.cancel();
-                    showProblem("The NAS at " + base + " showed a certificate this app doesn't know. If you reinstalled NestNAS, pair again.");
+                    showProblem(getString(R.string.unknown_certificate, base));
                 }
             }
 
@@ -295,7 +296,7 @@ public class MainActivity extends Activity {
                 try {
                     startActivity(new Intent(Intent.ACTION_VIEW, u));
                 } catch (ActivityNotFoundException e) {
-                    toast("No app can open that link.");
+                    toast(getString(R.string.no_app_for_link));
                 }
                 return true;
             }
@@ -303,7 +304,7 @@ public class MainActivity extends Activity {
             @Override
             public void onReceivedError(WebView v, WebResourceRequest r, WebResourceError e) {
                 if (r.isForMainFrame()) {
-                    showProblem("Couldn't reach NestNAS at " + base + ". Check that this phone is on the same Wi-Fi as the computer running NestNAS.");
+                    showProblem(getString(R.string.couldnt_reach, base));
                 }
             }
         });
@@ -331,7 +332,7 @@ public class MainActivity extends Activity {
                 } catch (ActivityNotFoundException e) {
                     fileCallback = null;
                     cb.onReceiveValue(null);
-                    toast("No app can pick files.");
+                    toast(getString(R.string.no_app_for_files));
                 }
                 return true;
             }
@@ -372,13 +373,13 @@ public class MainActivity extends Activity {
     private void showProblem(String msg) {
         if (problem != null && problem.isShowing()) return;
         problem = new AlertDialog.Builder(this)
-                .setTitle("NestNAS")
+                .setTitle(R.string.app_name)
                 .setMessage(msg)
                 .setCancelable(false)
-                .setPositiveButton("Try again", (d, w) -> {
+                .setPositiveButton(R.string.try_again, (d, w) -> {
                     if (web != null) web.reload();
                 })
-                .setNegativeButton("Use another NAS", (d, w) -> forget())
+                .setNegativeButton(R.string.use_another_nas, (d, w) -> forget())
                 .show();
     }
 
@@ -408,7 +409,7 @@ public class MainActivity extends Activity {
     }
 
     private void alert(String title, String msg) {
-        new AlertDialog.Builder(this).setTitle(title).setMessage(msg).setPositiveButton("OK", null).show();
+        new AlertDialog.Builder(this).setTitle(title).setMessage(msg).setPositiveButton(R.string.ok, null).show();
     }
 
     private void toast(String s) {

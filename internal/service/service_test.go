@@ -8,7 +8,7 @@ import (
 func TestSystemdUnit(t *testing.T) {
 	u := systemdUnit(Opts{Exe: "/home/a b/bin/nestnas", Port: 8080, Home: "/home/a b/.nestnas"})
 	for _, want := range []string{
-		`ExecStart="/home/a b/bin/nestnas" serve --port 8080 --home "/home/a b/.nestnas"`,
+		`ExecStart="/home/a b/bin/nestnas" serve --port 8080 --no-browser --home "/home/a b/.nestnas"`,
 		"Restart=on-failure", "WantedBy=default.target",
 	} {
 		if !strings.Contains(u, want) {

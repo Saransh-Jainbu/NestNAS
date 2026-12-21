@@ -37,6 +37,41 @@ echo "=== mode: encryption $([ "$ENC" = 1 ] && echo ON || echo off) ==="
 fail=0; ok(){ echo "PASS $1"; }; bad(){ echo "FAIL $1 ($2)"; fail=1; }
 chk(){ [ "$2" = "$3" ] && ok "$1" || bad "$1" "got $2 want $3"; }
 code(){ curl -s -o /dev/null -w '%{http_code}' "$@"; }
+
+# Help command
+help_output=$("$BIN" help 2>&1)
+help_status=$?
+chk "help exits successfully" "$help_status" 0
+chk "help usage" "$(printf '%s\n' "$help_output" | grep -c '^Usage:')" 1
+chk "help commands section" "$(printf '%s\n' "$help_output" | grep -c '^Commands:')" 1
+chk "help serve description" "$(printf '%s\n' "$help_output" | grep -c 'Start the NestNAS server')" 1
+chk "help version description" "$(printf '%s\n' "$help_output" | grep -c 'Show the NestNAS version')" 1
+
+# --help alias
+long_help_output=$("$BIN" --help 2>&1)
+long_help_status=$?
+chk "--help exits successfully" "$long_help_status" 0
+chk "--help usage" "$(printf '%s\n' "$long_help_output" | grep -c '^Usage:')" 1
+
+# -h alias
+short_help_output=$("$BIN" -h 2>&1)
+short_help_status=$?
+chk "-h exits successfully" "$short_help_status" 0
+chk "-h usage" "$(printf '%s\n' "$short_help_output" | grep -c '^Usage:')" 1
+
+# Serve-specific help
+serve_help_output=$("$BIN" serve -h 2>&1)
+serve_help_status=$?
+chk "serve -h exits successfully" "$serve_help_status" 0
+chk "serve -h shows server options" "$(printf '%s\n' "$serve_help_output" | grep -c 'Usage of serve')" 1
+chk "serve -h shows port option" "$(printf '%s\n' "$serve_help_output" | grep -c '^[[:space:]]*-port')" 1
+
+# Unknown command
+unknown_output=$("$BIN" unknown-command 2>&1)
+unknown_status=$?
+chk "unknown command exits with code 2" "$unknown_status" 2
+chk "unknown command displays full help" "$([ "$unknown_output" = "$help_output" ] && echo yes || echo no)" yes
+
 C="curl -s -b $J -c $J"
 
 chk "version: shows the Go version and the platform" "$("$BIN" version | grep -cE '^nestnas .+ \(go[0-9.]+.*, [a-z0-9]+/[a-z0-9]+\)$')" 1
@@ -74,6 +109,9 @@ chk "add user" "$(code -b $J -X POST -d '{"name":"bob","password":"bobpass123","
 BJ="$T/bob"
 chk "bob login" "$(code -c $BJ -X POST -d '{"username":"bob","password":"bobpass123"}' $B/api/login)" 200
 chk "bob cannot see admin files" "$(curl -s -b $BJ "$B/api/list?path=/docs" | grep -c f.txt)" 0
+chk "connected devices: login required" "$(code $B/api/devices)" 401
+chk "connected devices: admins only" "$(code -b $BJ $B/api/devices)" 403
+chk "connected devices: admin" "$(code -b $J $B/api/devices)" 200
 chk "bob not admin" "$(code -b $BJ $B/api/users)" 403
 chk "bad login" "$(code -X POST -d '{"username":"bob","password":"nope"}' $B/api/login)" 401
 mkdir -p "$T/store/users/admin/site"; echo '<h1>hi</h1>' > "$T/store/users/admin/site/index.html"
@@ -99,6 +137,103 @@ $C -X POST -d '{}' $B/api/trash/empty >/dev/null
 $C -X POST -d '{"name":"eve","delete_data":true}' $B/api/users/delete >/dev/null
 chk "system info" "$(code -b $J $B/api/system)" 200
 chk "last admin protected" "$(code -b $J -X POST -d '{"name":"admin"}' $B/api/users/delete)" 400
+# --- private folder grants ---
+chk "dav: personal collection without grants" "$(code -u bob:bobpass123 -X MKCOL "$B/dav/Shared%20with%20me")" 201
+chk "dav: remove personal collection" "$(code -u bob:bobpass123 -X DELETE "$B/dav/Shared%20with%20me")" 204
+GRANT=$(curl -s -b "$J" -X POST -d '{"recipient":"bob","path":"/docs"}' "$B/api/folder-shares" |
+  python3 -c 'import json,sys; print(json.load(sys.stdin)["id"])')
+SF="$B/api/shared-files?id=$GRANT"
+DAV_SHARE="$B/dav/Shared%20with%20me/docs%20%28admin%29"
+chk "folder share: pending share gives no access" "$(code -b "$BJ" "$SF&action=list")" 404
+chk "folder share: pending share is not in WebDAV" "$(curl -s -u bob:bobpass123 -X PROPFIND -H 'Depth: 1' "$B/dav/" | grep -c 'Shared%20with%20me')" 0
+chk "folder share: only the recipient can answer" "$(code -b "$J" -X POST -d '{"id":"'"$GRANT"'","accept":true}' "$B/api/folder-shares/respond")" 404
+chk "folder share: recipient accepts" "$(code -b "$BJ" -X POST -d '{"id":"'"$GRANT"'","accept":true}' "$B/api/folder-shares/respond")" 200
+chk "folder share: login required" "$(code "$SF&action=list")" 401
+chk "folder share: appears in recipient Files" "$(curl -s -b "$BJ" "$B/api/folder-shares" | grep -c "$GRANT")" 1
+chk "folder share: appears in WebDAV" "$(curl -s -u bob:bobpass123 -X PROPFIND -H 'Depth: 1' "$B/dav/" | grep -c 'Shared%20with%20me')" 1
+chk "folder share: web download" "$(curl -s -b "$BJ" "$SF&action=download&path=f.txt")" hello
+chk "folder share: WebDAV download" "$(curl -s -u bob:bobpass123 "$DAV_SHARE/f.txt")" hello
+chk "folder share: rejects paths outside share" "$(code -b "$BJ" "$SF&action=list&path=..")" 400
+chk "share: read-only cannot create" "$(code -b "$BJ" -X POST "$SF&action=mkdir&path=test")" 403
+chk "folder share: read-only UI" "$(code -b "$BJ" -X PUT --data-binary "@$T/f.txt" "$SF&action=upload&name=write.txt")" 403
+chk "folder share: read-only WebDAV" "$(code -u bob:bobpass123 -X PUT --data-binary "@$T/f.txt" "$DAV_SHARE/write.txt")" 403
+chk "folder share: revoke" "$(code -b "$J" -X POST -d '{"id":"'"$GRANT"'"}' "$B/api/folder-shares/revoke")" 200
+chk "folder share: revoked access refused" "$(code -b "$BJ" "$SF&action=list")" 404
+chk "folder share: owner's file survives revoke" "$(curl -s -b "$J" "$B/api/download?path=/docs/f.txt")" hello
+GRANT=$(curl -s -b "$J" -X POST -d '{"recipient":"bob","path":"/docs","write":true}' "$B/api/folder-shares" |
+  python3 -c 'import json,sys; print(json.load(sys.stdin)["id"])')
+chk "folder share: recipient can reject" "$(code -b "$BJ" -X POST -d '{"id":"'"$GRANT"'","accept":false}' "$B/api/folder-shares/respond")" 200
+chk "folder share: rejected share is gone" "$(curl -s -b "$J" "$B/api/folder-shares" | grep -c "$GRANT")" 0
+GRANT=$(curl -s -b "$J" -X POST -d '{"recipient":"bob","path":"/docs","write":true}' "$B/api/folder-shares" |
+  python3 -c 'import json,sys; print(json.load(sys.stdin)["id"])')
+curl -s -o /dev/null -b "$BJ" -X POST -d '{"id":"'"$GRANT"'","accept":true}' "$B/api/folder-shares/respond"
+SF="$B/api/shared-files?id=$GRANT"
+DAV_SHARE="$B/dav/Shared%20with%20me/docs%20%28admin%29"
+chk "folder share: owner's quota applies" "$(code -b "$BJ" -X PUT --data-binary "@$T/big" "$SF&action=upload&name=big.bin")" 413
+chk "folder share: write from Files" "$(code -b "$BJ" -X PUT --data-binary "@$T/f.txt" "$SF&action=upload&name=web.txt")" 200
+chk "folder share: write from WebDAV" "$(code -u bob:bobpass123 -X PUT --data-binary "@$T/f.txt" "$DAV_SHARE/dav.txt")" 201
+chk "folder share: outside-share WebDAV destination refused" "$(code -u bob:bobpass123 -X MOVE -H "Destination: $B/dav/dav.txt" "$DAV_SHARE/dav.txt")" 403
+chk "folder share: WebDAV keeps the root in place" "$(code -u bob:bobpass123 -X DELETE "$DAV_SHARE/")" 403
+chk "folder share: new content belongs to owner" "$(curl -s -b "$J" "$B/api/download?path=/docs/dav.txt")" hello
+chk "share: dot alias cannot delete the root" "$(code -u bob:bobpass123 -X DELETE "$DAV_SHARE/...")" 403
+chk "share: Files cannot delete root" "$(code -b "$BJ" -X POST "$SF&action=delete")" 403
+chk "share: create" "$(code -b "$BJ" -X POST "$SF&action=mkdir&path=test")" 200
+chk "share: rename" "$(code -b "$BJ" -X POST "$SF&action=rename&path=test&name=renamed")" 200
+chk "share: delete" "$(code -b "$BJ" -X POST "$SF&action=delete&path=renamed")" 200
+chk "folder share: recipient removes access" "$(code -b "$BJ" -X POST -d '{"id":"'"$GRANT"'"}' "$B/api/folder-shares/revoke")" 200
+chk "folder share: revoked WebDAV access refused" "$(code -u bob:bobpass123 "$DAV_SHARE/f.txt")" 404
+# One file shared with a user: read-only, opens by id, no folder behaviour.
+FG=$(curl -s -b "$J" -X POST -d '{"recipient":"bob","path":"/docs/f.txt","write":true}' "$B/api/folder-shares" |
+  python3 -c 'import json,sys; d=json.load(sys.stdin); print(d["id"] if d.get("file") and not d.get("write") else "")')
+chk "file share: created read-only" "$([ -n "$FG" ] && echo ok)" ok
+FSF="$B/api/shared-files?id=$FG&path="
+chk "file share: pending gives no access" "$(code -b "$BJ" "$FSF&action=download")" 404
+curl -s -o /dev/null -b "$BJ" -X POST -d '{"id":"'"$FG"'","accept":true}' "$B/api/folder-shares/respond"
+chk "file share: recipient downloads it" "$(code -b "$BJ" "$FSF&action=download")" 200
+chk "file share: cannot list it as a folder" "$(code -b "$BJ" "$FSF&action=list")" 403
+chk "file share: cannot delete it" "$(code -b "$BJ" -X POST "$FSF&action=delete")" 403
+chk "file share: listed in WebDAV as a file" "$(curl -s -u bob:bobpass123 -X PROPFIND -H 'Depth: 1' "$B/dav/Shared%20with%20me/" | grep -c 'f (admin).txt')" 1
+chk "file share: WebDAV download" "$(code -u bob:bobpass123 "$B/dav/Shared%20with%20me/f%20%28admin%29.txt")" 200
+chk "file share: WebDAV is read-only" "$(code -u bob:bobpass123 -X DELETE "$B/dav/Shared%20with%20me/f%20%28admin%29.txt")" 403
+chk "file share: revoke" "$(code -b "$J" -X POST -d '{"id":"'"$FG"'"}' "$B/api/folder-shares/revoke")" 200
+chk "file share: revoked gives no access" "$(code -b "$BJ" "$FSF&action=download")" 404
+# Reusing a path must not transfer access to the replacement folder.
+for transport in web dav; do
+  for op in rename move delete; do
+    parent="/grant-$transport-$op"
+    $C -d "{\"path\":\"$parent\"}" "$B/api/mkdir" >/dev/null
+    $C -d "{\"path\":\"$parent/photos\"}" "$B/api/mkdir" >/dev/null
+    $C -X PUT --data-binary @"$T/f.txt" "$B/api/upload?path=$parent/photos&name=original" >/dev/null
+    grant=$($C -d "{\"recipient\":\"bob\",\"path\":\"$parent/photos\"}" "$B/api/folder-shares" |
+      python3 -c 'import json,sys; print(json.load(sys.stdin)["id"])')
+    curl -s -o /dev/null -b "$BJ" -X POST -d "{\"id\":\"$grant\",\"accept\":true}" "$B/api/folder-shares/respond"
+    shared="$B/api/shared-files?id=$grant"
+    src="$parent"; dst="$parent-new"
+    if [ "$op" = move ]; then dst="/docs$parent"; fi
+    if [ "$op" = rename ]; then src="$parent/photos"; dst="$parent/new"; fi
+    case "$transport-$op" in
+      web-rename) $C -d "{\"path\":\"$src\",\"name\":\"new\"}" "$B/api/rename" >/dev/null ;;
+      web-move) $C -d "{\"paths\":[\"$src\"],\"to\":\"/docs\"}" "$B/api/move" >/dev/null ;;
+      web-delete) $C -d "{\"path\":\"$src\"}" "$B/api/delete" >/dev/null ;;
+      dav-delete) chk "share: DAV delete" "$(code -u admin:password123 -X DELETE "$B/dav$src")" 204 ;;
+      *) chk "share: DAV $op" "$(code -u admin:password123 -X MOVE -H "Destination: $B/dav$dst" "$B/dav$src")" 201 ;;
+    esac
+    $C -d "{\"path\":\"$src\"}" "$B/api/mkdir" >/dev/null
+    if [ "$src" = "$parent" ]; then $C -d "{\"path\":\"$src/photos\"}" "$B/api/mkdir" >/dev/null; fi
+    chk "share: replacement private file" "$(code -b "$J" -X PUT --data-binary @"$T/f.txt" "$B/api/upload?path=$parent/photos&name=private")" 200
+    chk "share: $transport $op protects replacement" "$(code -b "$BJ" "$shared&action=download&path=private")" 404
+    if [ "$op" = delete ]; then
+      chk "share: $transport delete revoked" "$(code -b "$BJ" "$shared&action=list")" 404
+    else
+      chk "share: $transport $op follows folder" "$(curl -s -b "$BJ" "$shared&action=download&path=original")" hello
+      $C -d "{\"id\":\"$grant\"}" "$B/api/folder-shares/revoke" >/dev/null
+    fi
+    $C -d "{\"path\":\"$parent\"}" "$B/api/delete" >/dev/null
+    if [ "$op" = move ]; then $C -d "{\"path\":\"$dst\"}" "$B/api/delete" >/dev/null; fi
+  done
+done
+$C -X POST -d "{}" "$B/api/trash/empty" >/dev/null
+
 # --- trash & zip ---
 echo "zipme" > "$T/z.txt"
 $C -X POST -d '{"path":"/zipdir"}' $B/api/mkdir >/dev/null
