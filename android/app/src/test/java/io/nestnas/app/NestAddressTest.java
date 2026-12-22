@@ -30,7 +30,18 @@ public class NestAddressTest {
         assertEquals("http://192.168.1.5", NestAddress.origin("http://192.168.1.5"));
         assertEquals("http://192.168.1.5:8080", NestAddress.origin("http://192.168.1.5:8080/path"));
         assertEquals("https://192.168.1.5:9443", NestAddress.origin("https://192.168.1.5:9443"));
-        assertEquals("http://192.168.1.5", NestAddress.origin("HTTP://192.168.1.5"));
+        assertEquals("https://192.168.1.5:8443", NestAddress.origin("HTTP://192.168.1.5"));
+    }
+
+    @Test
+    public void originTreatsUppercaseHttpAsHttpsLikeBefore() {
+        assertEquals("https://nas.local", NestAddress.origin("HTTP://nas.local"));
+        assertEquals("https://192.168.1.5:8443", NestAddress.origin("Http://192.168.1.5"));
+    }
+
+    @Test
+    public void originAcceptsInternationalHostnames() {
+        assertEquals("https://nas.\u092d\u093e\u0930\u0924", NestAddress.origin("https://nas.\u092d\u093e\u0930\u0924"));
     }
 
     @Test

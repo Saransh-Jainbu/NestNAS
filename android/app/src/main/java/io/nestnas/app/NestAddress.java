@@ -81,7 +81,9 @@ final class NestAddress {
         }
         if (host.isEmpty() || !isValidHost(host)) return null;
 
-        String scheme = "http".equalsIgnoreCase(rawScheme) ? "http" : "https";
+        // Preserve the original case-sensitive check: only a lowercase "http"
+        // stays unencrypted; "HTTP" and other spellings fall back to https.
+        String scheme = "http".equals(rawScheme) ? "http" : "https";
         if (port > 0) return scheme + "://" + host + ":" + port;
         if ("https".equals(scheme) && host.matches("[0-9.]+")) return scheme + "://" + host + ":8443";
         return scheme + "://" + host;
@@ -144,7 +146,15 @@ final class NestAddress {
 
     private static boolean isValidHost(String host) {
         if (host.startsWith("[")) return host.matches("\\[[0-9A-Fa-f:.]+\\]");
-        return host.matches("[A-Za-z0-9._-]+");
+        return host.codePoints().allMatch(NestAddress::isHostCodePoint);
+    }
+
+    private static boolean isHostCodePoint(int c) {
+        int type = Character.getType(c);
+        return Character.isLetterOrDigit(c)
+                || type == Character.NON_SPACING_MARK
+                || type == Character.COMBINING_SPACING_MARK
+                || c == 46 || c == 95 || c == 45;
     }
 
     private static boolean isDigits(String text) {
