@@ -74,7 +74,38 @@ chk "unknown command displays full help" "$([ "$unknown_output" = "$help_output"
 
 C="curl -s -b $J -c $J"
 
-chk "version: shows the Go version and the platform" "$("$BIN" version | grep -cE '^nestnas .+ \(go[0-9.]+.*, [a-z0-9]+/[a-z0-9]+\)$')" 1
+# version output
+version_output=$("$BIN" version 2>&1)
+short_version_output=$("$BIN" -v 2>&1)
+long_version_output=$("$BIN" --version 2>&1)
+
+# bash variable for version pattern
+VERSION_PATTERN='^nestnas .+ \(go[0-9.]+.*, [a-z0-9]+/[a-z0-9]+\)$'
+
+# check flag version prints the expected format
+chk "version: shows the Go version and the platform" "$("$BIN" version | grep -cE "$VERSION_PATTERN")" 1
+
+# check flag -v prints the same output as flag version
+chk "version: -v flag matches version flag output" "$short_version_output" "$version_output"
+# check flag --version prints the same output as flag version
+chk "version: --version flag matches version flag output" "$long_version_output" "$version_output"
+
+# check version commands exit successfully
+#version
+"$BIN" version >/dev/null 2>&1
+version_status=$?
+chk "version: version command exits with status code 0" "$version_status" 0
+
+#short_version = -v
+"$BIN" -v >/dev/null 2>&1
+short_version=$?
+chk "version: -v command exits with status code 0" "$short_version" 0
+
+#long_version = --version
+"$BIN" --version >/dev/null 2>&1
+long_version=$?
+chk "version: --version command exits with status code 0" "$long_version" 0
+
 chk "status needs setup" "$(curl -s $B/api/status | grep -o '"setup_needed":true')" '"setup_needed":true'
 chk "setup folder picker works locally" "$(curl -s "$B/api/setup/browse?path=$T" | grep -c '"writable":true')" 1
 chk "folder picker rejects foreign Host header" "$(code -H 'Host: evil.example.com' "$B/api/setup/browse")" 421

@@ -24,6 +24,9 @@ func main() {
 	args := os.Args[1:]
 	if len(args) > 0 && (args[0] == "--help" || args[0] == "-h") {
 		cmd = "help"
+	} else if len(args) > 0 && (args[0] == "-v" || args[0] == "--version") {
+		cmd = "version"
+		args = args[1:]
 	} else if len(args) > 0 && len(args[0]) > 0 && args[0][0] != '-' {
 		cmd, args = args[0], args[1:]
 	}
@@ -38,7 +41,7 @@ func main() {
 		cli.User(args)
 	case "service":
 		cli.Service(args)
-	case "version", "-v", "--version":
+	case "version":
 		fmt.Println(versionString())
 	default:
 		printHelp(os.Stderr)
