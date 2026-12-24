@@ -32,7 +32,7 @@ const (
 // trailing dots and spaces, which Windows and some drive formats drop from names.
 func internalName(n string) bool {
 	n = strings.TrimRight(n, ". ")
-	return strings.EqualFold(n, trashName) || strings.EqualFold(n, versionsName) || strings.EqualFold(n, snapshotsName) || strings.EqualFold(n, searchName)
+	return strings.EqualFold(n, trashName) || strings.EqualFold(n, versionsName) || strings.EqualFold(n, snapshotsName) || strings.EqualFold(n, searchName) || strings.EqualFold(n, uploadsName)
 }
 
 type verMeta struct {

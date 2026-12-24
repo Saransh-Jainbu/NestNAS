@@ -98,6 +98,29 @@ chk "mkdir" "$(code -b $J -X POST -d '{"path":"/docs"}' $B/api/mkdir)" 200
 echo hello > "$T/f.txt"
 chk "upload" "$(code -b $J -X PUT --data-binary @$T/f.txt "$B/api/upload?path=/docs&name=f.txt")" 200
 chk "download content" "$($C "$B/api/download?path=/docs/f.txt")" hello
+# --- resumable uploads: restart-safe offsets, duplicates, hidden staging, Backup and quota ---
+chk "resume: anonymous session refused" "$(code -X POST -d '{"path":"/docs","name":"anon","size":5}' $B/api/upload/session)" 401
+RS=$($C -X POST -d '{"path":"/docs","name":"resumed.txt","size":11}' "$B/api/upload/session")
+RID=$(printf '%s' "$RS" | python3 -c 'import json,sys;print(json.load(sys.stdin)["id"])')
+chk "resume: new session starts at zero" "$(printf '%s' "$RS" | grep -c '"offset":0')" 1
+printf 'hello ' > "$T/ch1"; printf 'world' > "$T/ch2"
+chk "resume: first chunk" "$(code -b $J -X PUT --data-binary @$T/ch1 "$B/api/upload/chunk?id=$RID&offset=0")" 200
+chk "resume: duplicate chunk rejected" "$(code -b $J -X PUT --data-binary @$T/ch1 "$B/api/upload/chunk?id=$RID&offset=0")" 409
+chk "resume: status reports committed offset" "$($C "$B/api/upload/status?id=$RID" | grep -c '"offset":6')" 1
+chk "resume: unfinished file remains invisible" "$($C "$B/api/list?path=/docs" | grep -c resumed.txt)" 0
+chk "resume: early finish refused" "$(code -b $J -X POST "$B/api/upload/finish?id=$RID")" 409
+chk "resume: final chunk" "$(code -b $J -X PUT --data-binary @$T/ch2 "$B/api/upload/chunk?id=$RID&offset=6")" 200
+chk "resume: finalize" "$(code -b $J -X POST "$B/api/upload/finish?id=$RID")" 200
+chk "resume: file content" "$($C "$B/api/download?path=/docs/resumed.txt")" "hello world"
+chk "resume: session staging removed" "$([ -e "$T/store/users/admin/.uploads/$RID" ] && echo present || echo absent)" absent
+chk "resume: session size exceeds quota" "$(code -b $J -X POST -d '{"path":"/docs","name":"huge.mov","size":2000000}' "$B/api/upload/session")" 413
+RS=$($C -X POST -d '{"path":"/docs","name":"resumed.txt","size":5,"backup":true}' "$B/api/upload/session")
+RID=$(printf '%s' "$RS" | python3 -c 'import json,sys;print(json.load(sys.stdin)["id"])')
+chk "resume: backup chunk" "$(code -b $J -X PUT --data-binary @$T/ch2 "$B/api/upload/chunk?id=$RID&offset=0")" 200
+chk "resume: backup finalizes without overwrite" "$($C -X POST "$B/api/upload/finish?id=$RID" | grep -c 'resumed (2).txt')" 1
+chk "resume: backup original preserved" "$($C "$B/api/download?path=/docs/resumed.txt")" "hello world"
+chk "resume: backup alternative is readable" "$($C "$B/api/download?path=/docs/resumed%20(2).txt")" world
+
 chk "traversal upload name" "$(code -b $J -X PUT --data-binary @$T/f.txt "$B/api/upload?path=/&name=../x")" 400
 chk "traversal download" "$(code -b $J "$B/api/download?path=/../../../../etc/passwd")" 404
 head -c 2000000 /dev/zero > "$T/big"
