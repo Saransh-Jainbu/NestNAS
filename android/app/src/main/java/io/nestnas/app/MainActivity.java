@@ -96,28 +96,18 @@ public class MainActivity extends Activity {
     /** A nestnas:// link from outside the app. Anything can send one, so the user is asked first. */
     private void handleLink(Intent i) {
         if (i == null || !Intent.ACTION_VIEW.equals(i.getAction()) || i.getData() == null) return;
-        openCode(i.getData(), true);
+        openCode(i.getDataString(), true);
     }
 
     /** nestnas://connect?u=<address>&fp=<CA SHA-256>, from the QR code. */
-    private void openCode(Uri u, boolean ask) {
-        if (!"nestnas".equals(u.getScheme()) || !u.isHierarchical()) return;
-        String addr = u.getQueryParameter("u");
-        if (addr != null) connect(addr, u.getQueryParameter("fp"), ask);
-    }
-
-    private static String origin(String addr) {
-        String a = addr.trim();
-        if (!a.contains("://")) a = "https://" + a;
-        Uri u = Uri.parse(a);
-        if (u.getHost() == null || u.getHost().isEmpty()) return null;
-        String scheme = "http".equals(u.getScheme()) ? "http" : "https";
-        return scheme + "://" + u.getHost() + (u.getPort() > 0 ? ":" + u.getPort() : (scheme.equals("https") && u.getHost().matches("[0-9.]+") ? ":8443" : ""));
+    private void openCode(String raw, boolean ask) {
+        NestAddress.Link link = NestAddress.parseLink(raw);
+        if (link != null) connect(link.address, link.fingerprint, ask);
     }
 
     /** Fetch the NAS's certificate authority, check it, and save the NAS. */
     private void connect(String addr, String fp, boolean ask) {
-        String o = origin(addr);
+        String o = NestAddress.origin(addr);
         if (o == null) {
             toast(getString(R.string.bad_address));
             return;
@@ -250,7 +240,7 @@ public class MainActivity extends Activity {
                     String raw = b.getRawValue();
                     if (raw == null) return;
                     if (raw.startsWith("nestnas://")) {
-                        openCode(Uri.parse(raw), false); // scanned inside the app, on purpose
+                        openCode(raw, false); // scanned inside the app, on purpose
                     } else if (raw.startsWith("https://") || raw.startsWith("http://")) {
                         connect(raw, null, false);
                     } else {
