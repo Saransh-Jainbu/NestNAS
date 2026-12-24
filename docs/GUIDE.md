@@ -193,7 +193,11 @@ A video in the viewer:
 ![Users](../assets/screenshots/macos/users.png)
 ![A normal user's Files page](../assets/screenshots/macos/guest.png)
 
-**Health.** macOS gives fewer readings than Linux or Windows: the drive temperature shows "Not reported", drive health (SMART) shows "Not available", and the processor and memory readings show zero.
+**Health.** On a Mac you can see CPU usage, estimated memory use, storage capacity,
+the filesystem and, on laptops, battery status. CPU readings start when you open
+Health and can take a few seconds to appear. NestNAS estimates memory use from
+anonymous, wired and compressed memory. This can differ from Activity Monitor.
+Drive activity, temperature and SMART readings are unavailable on macOS.
 
 ![Health](../assets/screenshots/macos/health.png)
 
