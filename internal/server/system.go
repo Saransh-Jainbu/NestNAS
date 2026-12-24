@@ -38,8 +38,11 @@ func itoa(n int) string {
 
 func (s *Server) system(w http.ResponseWriter, r *http.Request, u config.User) {
 	storage := s.st.StoragePath()
-	free, _ := diskFree(storage)
-	total, _ := diskTotal(storage)
+	var free, total uint64
+	if s.storageOK() {
+		free, _ = diskFree(storage)
+		total, _ = diskTotal(storage)
+	}
 	var allotted int64
 	for _, x := range s.st.Users() {
 		allotted += x.QuotaBytes
