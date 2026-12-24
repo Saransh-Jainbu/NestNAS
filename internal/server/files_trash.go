@@ -52,22 +52,37 @@ func inTrash(rel string) bool {
 }
 
 func moveToTrash(root, abs, rel string) error {
-	fi, err := os.Lstat(abs)
+	source, err := filepath.Rel(root, abs)
+	if err != nil || source == "." {
+		return fsx.ErrEscape
+	}
+	jail, err := os.OpenRoot(root)
 	if err != nil {
 		return err
 	}
+	defer func() { _ = jail.Close() }()
+	fi, err := jail.Lstat(source)
+	if err != nil {
+		return err
+	}
+	if err := jail.Mkdir(trashName, 0o755); err != nil && !os.IsExist(err) {
+		return err
+	}
+	if d, err := jail.Lstat(trashName); err != nil || !d.IsDir() {
+		return fsx.ErrEscape
+	}
 	id := fmt.Sprintf("%d-%s", time.Now().UnixNano(), auth.Token(3))
-	dir := filepath.Join(root, trashName, id)
-	if err := os.MkdirAll(dir, 0o755); err != nil {
+	dir := filepath.Join(trashName, id)
+	if err := jail.Mkdir(dir, 0o755); err != nil {
 		return err
 	}
 	meta, _ := json.Marshal(trashMeta{Orig: path.Clean("/" + rel), Deleted: time.Now().Unix(), Dir: fi.IsDir()})
-	if err := os.WriteFile(filepath.Join(dir, "meta.json"), meta, 0o644); err != nil {
-		os.RemoveAll(dir)
+	if err := jail.WriteFile(filepath.Join(dir, "meta.json"), meta, 0o644); err != nil {
+		_ = jail.RemoveAll(dir)
 		return err
 	}
-	if err := os.Rename(abs, filepath.Join(dir, "item")); err != nil {
-		os.RemoveAll(dir)
+	if err := jail.Rename(source, filepath.Join(dir, "item")); err != nil {
+		_ = jail.RemoveAll(dir)
 		return err
 	}
 	return nil

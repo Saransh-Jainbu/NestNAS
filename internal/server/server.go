@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"net/url"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/Saransh-Jainbu/nestnas/internal/config"
@@ -77,6 +78,9 @@ type Server struct {
 	watch   watchStore // movies: where each user stopped
 	source  ffSource   // movies: how ffmpeg reads encrypted videos
 	streams streams    // movies: running conversions
+
+	duplicates        duplicateJobs
+	duplicateMoveBusy atomic.Bool
 
 	Mux *http.ServeMux
 }
@@ -152,6 +156,8 @@ func New(st *config.Store, version string, port int) *Server {
 	m.HandleFunc("/api/snapshots/download", s.authed(s.snapshotDownload))
 	m.HandleFunc("/api/snapshots/restore", s.authed(s.snapshotRestore))
 	m.HandleFunc("/api/snapshots/auto", s.adminOnly(s.snapshotAuto))
+	m.HandleFunc("/api/duplicates", s.authed(s.duplicateScan))
+	m.HandleFunc("/api/duplicates/trash", s.authed(s.duplicateTrash))
 	m.HandleFunc("/api/trash", s.authed(s.trashList))
 	m.HandleFunc("/api/trash/restore", s.authed(s.trashRestore))
 	m.HandleFunc("/api/trash/delete", s.authed(s.trashDelete))
