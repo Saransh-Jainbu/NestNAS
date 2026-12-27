@@ -18,6 +18,7 @@ import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
 import android.webkit.CookieManager;
+import android.webkit.MimeTypeMap;
 import android.webkit.SslErrorHandler;
 import android.webkit.ValueCallback;
 import android.webkit.WebChromeClient;
@@ -40,6 +41,9 @@ import com.google.mlkit.vision.codescanner.GmsBarcodeScannerOptions;
 import com.google.mlkit.vision.codescanner.GmsBarcodeScanning;
 
 import java.security.cert.X509Certificate;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Locale;
 
 /**
  * NestNAS for Android: the NestNAS dashboard in a full-screen view. Pair once by scanning the
@@ -316,6 +320,12 @@ public class MainActivity extends Activity {
                 if (fileCallback != null) fileCallback.onReceiveValue(null);
                 fileCallback = cb;
                 Intent i = p.createIntent();
+                // createIntent() may keep only the first accepted type, which would hide videos.
+                String[] types = mimeTypes(p.getAcceptTypes());
+                if (types.length > 1) {
+                    i.setType("*/*");
+                    i.putExtra(Intent.EXTRA_MIME_TYPES, types);
+                }
                 if (p.getMode() == FileChooserParams.MODE_OPEN_MULTIPLE) i.putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true);
                 try {
                     startActivityForResult(i, PICK_FILES);
@@ -331,6 +341,19 @@ public class MainActivity extends Activity {
         web.setDownloadListener((url, ua, disposition, mime, length) -> Downloader.start(this, url, disposition, mime, ca));
         setContentView(web);
         web.loadUrl(base + "/");
+    }
+
+    /** A file input's accept list ("image/*", ".heic") as MIME types. */
+    private static String[] mimeTypes(String[] accept) {
+        List<String> out = new ArrayList<>();
+        for (String entry : accept) {
+            for (String a : entry.split(",")) {
+                String t = a.trim().toLowerCase(Locale.ROOT);
+                if (t.startsWith(".")) t = MimeTypeMap.getSingleton().getMimeTypeFromExtension(t.substring(1));
+                if (t != null && t.contains("/") && !out.contains(t)) out.add(t);
+            }
+        }
+        return out.toArray(new String[0]);
     }
 
     // ---------- full screen video ----------

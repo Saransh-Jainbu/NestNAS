@@ -6,6 +6,7 @@ import android.content.ContentValues;
 import android.net.Uri;
 import android.provider.MediaStore;
 import android.webkit.CookieManager;
+import android.webkit.MimeTypeMap;
 import android.webkit.URLUtil;
 import android.widget.Toast;
 
@@ -14,6 +15,7 @@ import java.io.OutputStream;
 import java.net.HttpURLConnection;
 import java.net.URL;
 import java.security.cert.X509Certificate;
+import java.util.Locale;
 
 import javax.net.ssl.HttpsURLConnection;
 
@@ -40,11 +42,18 @@ final class Downloader {
                 if (c.getResponseCode() != 200) throw new Exception(a.getString(R.string.nas_answered, c.getResponseCode()));
                 String cd = c.getHeaderField("Content-Disposition");
                 String type = c.getContentType() != null ? c.getContentType() : mime;
+                // "octet-stream" only means "unknown": passing it on can turn photo.jpg into photo.bin.
+                if (type != null) type = type.split(";")[0].trim();
+                if ("application/octet-stream".equalsIgnoreCase(type)) type = null;
                 String name = URLUtil.guessFileName(url, cd != null ? cd : disposition, type);
+                if (type == null) {
+                    String ext = name.substring(name.lastIndexOf('.') + 1).toLowerCase(Locale.ROOT);
+                    type = MimeTypeMap.getSingleton().getMimeTypeFromExtension(ext);
+                }
                 ContentResolver r = a.getContentResolver();
                 ContentValues v = new ContentValues();
                 v.put(MediaStore.Downloads.DISPLAY_NAME, name);
-                if (type != null) v.put(MediaStore.Downloads.MIME_TYPE, type.split(";")[0]);
+                if (type != null) v.put(MediaStore.Downloads.MIME_TYPE, type);
                 v.put(MediaStore.Downloads.IS_PENDING, 1);
                 Uri item = r.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, v);
                 if (item == null) throw new Exception(a.getString(R.string.no_space_in_downloads));
