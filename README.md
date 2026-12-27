@@ -106,3 +106,8 @@ When validating an Android client change, check the following independently:
 - Exercise pairing and certificate-fingerprint confirmation on a real Android device before describing device compatibility as verified.
 
 Automated desktop checks do not replace the real-device checks above.
+
+
+### Test evidence and device compatibility
+
+Report automated build results, unit-test results, static-analysis findings, and physical-device observations as separate evidence. A successful build or unit-test run alone does not establish that installation, pairing, downloads, or navigation work on every Android device. Include the Android version and device model when recording real-device results, and leave untested items explicitly marked as not tested.
