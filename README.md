@@ -88,3 +88,8 @@ Have a Mac? The [`macos`](https://github.com/Saransh-Jainbu/NestNAS/issues?q=is%
 - [Contributing](.github/CONTRIBUTING.md) and [AGENTS.md](AGENTS.md): code layout and rules. `make test && make smoke` must pass.
 
 MIT licensed. The optional AI models are MIT and Apache-2.0.
+
+
+## Android app security notes
+
+The Android client keeps navigation within the paired NestNAS server origin. Links that leave the app are limited to supported web and email schemes, and downloads are restricted to the connected server origin. Download redirects are not followed automatically. The connection confirmation screen also displays the server certificate fingerprint so it can be checked before trusting the connection.
