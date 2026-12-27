@@ -4,6 +4,9 @@ import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
 
+import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertTrue;
+
 import org.junit.Test;
 
 /** JVM unit tests for origin() and nestnas:// link parsing. */
@@ -137,5 +140,26 @@ public class NestAddressTest {
         assertNull(NestAddress.parseLink("http://connect?u=https%3A%2F%2Fnas.local"));
         assertNull(NestAddress.parseLink("nestnas:connect?u=https%3A%2F%2Fnas.local"));
         assertNull(NestAddress.parseLink("nestnas://connect#frag?u=https%3A%2F%2Fnas.local"));
+    }
+
+    @Test
+    public void sameOriginNeedsSchemeHostAndPort() {
+        String base = "https://192.168.1.5:8443";
+        assertTrue(NestAddress.sameOrigin(base + "/api/download?path=a%20b", base));
+        assertTrue(NestAddress.sameOrigin("https://nas.local/x", "https://NAS.local:443"));
+        assertFalse(NestAddress.sameOrigin("http://192.168.1.5:8443/", base));
+        assertFalse(NestAddress.sameOrigin("https://192.168.1.5:9000/", base));
+        assertFalse(NestAddress.sameOrigin("https://192.168.1.6:8443/", base));
+        assertFalse(NestAddress.sameOrigin("https://192.168.1.5:8443@evil.example/", base));
+        assertFalse(NestAddress.sameOrigin("intent://192.168.1.5:8443/", base));
+    }
+
+    @Test
+    public void onlyWebAndMailLinksLeaveTheApp() {
+        assertTrue(NestAddress.opensOutside("https"));
+        assertTrue(NestAddress.opensOutside("mailto"));
+        for (String s : new String[]{"intent", "file", "content", "tel", "nestnas", "market", null}) {
+            assertFalse(NestAddress.opensOutside(s));
+        }
     }
 }

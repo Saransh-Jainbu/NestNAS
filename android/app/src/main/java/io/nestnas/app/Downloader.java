@@ -23,9 +23,14 @@ import javax.net.ssl.HttpsURLConnection;
 final class Downloader {
     private Downloader() {}
 
-    static void start(Activity a, String url, String disposition, String mime, X509Certificate ca) {
+    static void start(Activity a, String url, String base, String disposition, String mime, X509Certificate ca) {
         if (url.startsWith("blob:") || url.startsWith("data:")) {
             Toast.makeText(a, R.string.save_from_computer, Toast.LENGTH_LONG).show();
+            return;
+        }
+        // The session cookie and the NAS certificate authority are only for the NAS itself.
+        if (!NestAddress.sameOrigin(url, base)) {
+            Toast.makeText(a, a.getString(R.string.download_failed, url), Toast.LENGTH_LONG).show();
             return;
         }
         Toast.makeText(a, R.string.downloading, Toast.LENGTH_SHORT).show();
@@ -35,6 +40,7 @@ final class Downloader {
             try {
                 c = (HttpURLConnection) new URL(url).openConnection();
                 if (c instanceof HttpsURLConnection) ((HttpsURLConnection) c).setSSLSocketFactory(Trust.factory(ca));
+                c.setInstanceFollowRedirects(false);
                 String cookie = CookieManager.getInstance().getCookie(url);
                 if (cookie != null) c.setRequestProperty("Cookie", cookie);
                 c.setConnectTimeout(15000);
