@@ -1803,7 +1803,7 @@ async function tabMovies() {
   let d;
   try { d = await api("/api/movies"); } catch (e) { $("mbody") && toast(e.message); return; }
   const body = m.querySelector("#mbody");
-  const message = (title, text, button) => `<div class="card"><div class="empty" style="padding:30px 0">${NEST}<b>${title}</b><span>${text}</span>${button}</div></div>`;
+  const message = (title, text, button) => `<div class="card"><div class="empty" style="padding:30px 0">${NEST}<b>${title}</b><span>${text}</span><div class="ea">${button}</div></div></div>`;
   if (!d.folder) {
     body.innerHTML = message("No Movies folder yet", "Create a folder called Movies and put your videos in it.", `<button id="mmk">Create Movies folder</button>`);
     body.querySelector("#mmk").onclick = guard(async () => { await api("/api/mkdir", { body: { path: "/Movies" } }); tabMovies(); });
@@ -2288,8 +2288,9 @@ async function tabBackup() {
 async function tabShares() {
   const m = $("main"); const d = await api("/api/shares");
   m.innerHTML = head("03", "Sharing", "Share", "links", "Anyone with a link can download that file without logging in, from your network or through Tailscale. Create links from the Files tab.") + `
-  <div class="card"><div class="tscroll"><table class="stack"><thead><tr><th>File</th><th>Expires</th><th></th></tr></thead><tbody>${d.shares.map(s => `<tr><td><span class="ttl">${ico("link")}<span>${esc(s.path)}</span></span></td><td class="mute mono small" data-l="Expires">${s.expires ? new Date(s.expires * 1000).toLocaleString() : "never"}</td>
-  <td class="actions"><button class="ghost" data-c="${s.token}">${ico("copy")} Copy link</button><button class="danger" data-d="${s.token}">Revoke</button></td></tr>`).join("") || `<tr><td colspan="3"><div class="empty" style="padding:30px 0">${NEST}<b>No active links</b><span>Share a file from the Files tab and it appears here.</span></div></td></tr>`}</tbody></table></div></div>`;
+  <div class="card">${!d.shares.length ? `<div class="empty" style="padding:30px 0">${NEST}<b>No active links</b><span>Share a file from the Files tab and it appears here.</span><div class="ea"><button id="sfiles">${ico("folder")} Open Files</button></div></div>` : `<div class="tscroll"><table class="stack"><thead><tr><th>File</th><th>Expires</th><th></th></tr></thead><tbody>${d.shares.map(s => `<tr><td><span class="ttl">${ico("link")}<span>${esc(s.path)}</span></span></td><td class="mute mono small" data-l="Expires">${s.expires ? new Date(s.expires * 1000).toLocaleString() : "never"}</td>
+  <td class="actions"><button class="ghost" data-c="${s.token}">${ico("copy")} Copy link</button><button class="danger" data-d="${s.token}">Revoke</button></td></tr>`).join("")}</tbody></table></div>`}</div>`;
+  const sf = $("sfiles"); if (sf) sf.onclick = () => openTab("files");
   m.querySelectorAll("[data-c]").forEach(b => b.onclick = async () => { const l = location.origin + "/s/" + b.dataset.c; try { await navigator.clipboard.writeText(l); toast("Copied"); } catch (e) { prompt("Copy:", l); } });
   m.querySelectorAll("[data-d]").forEach(b => b.onclick = guard(async () => { await api("/api/share/delete", { body: { token: b.dataset.d } }); tabShares(); }));
 }
@@ -2505,12 +2506,13 @@ async function tabPeople() {
   if (state.person) return personView(state.person);
   const d = await api("/api/people" + (state.showHidden ? "?hidden=1" : ""));
   const face = k => `<img alt="" loading="lazy" src="/api/face?key=${encodeURIComponent(k)}" style="width:100%;aspect-ratio:1;border-radius:50%;object-fit:cover;display:block">`;
-  m.innerHTML = head("03", "Photos", "", "People", "People found in your photos, grouped by face. Give a group a name to find every photo of that person; give two groups the same name to join them.") + (!d.enabled ? `<div class="card"><div class="empty" style="padding:30px 0">${NEST}<b>Face recognition is off</b><span>${state.me.admin ? "Turn it on from the Search tab." : "Ask an admin to turn it on."}</span></div></div>`
+  m.innerHTML = head("03", "Photos", "", "People", "People found in your photos, grouped by face. Give a group a name to find every photo of that person; give two groups the same name to join them.") + (!d.enabled ? `<div class="card"><div class="empty" style="padding:30px 0">${NEST}<b>Face recognition is off</b><span>${state.me.admin ? "Turn it on from the Search tab." : "Ask an admin to turn it on."}</span>${state.me.admin ? `<div class="ea"><button id="pson">${ico("search")} Open Search</button></div>` : ""}</div></div>`
     : !d.ready ? `<div class="card"><p class="mute">The face model is still downloading. See the Search tab.</p></div>`
     : !d.people.length ? `<div class="card"><div class="empty" style="padding:30px 0">${NEST}<b>No faces yet</b><span>Photos are checked in the background. Faces appear here as they are found.</span></div></div>`
     : `<div class="toolbar" style="margin:0 0 6px"><span style="flex:1"></span><button class="ghost ${state.showHidden ? "on" : ""}" id="ph">Show hidden</button></div>
     <div class="gal" style="grid-template-columns:repeat(auto-fill,minmax(150px,1fr))">${d.people.map(p => `<div class="gcard" data-p="${esc(p.id)}" style="padding:14px;text-align:center;${p.hidden ? "opacity:.5" : ""}"><div style="width:100%;max-width:112px;margin:0 auto">${face(p.cover)}</div><div class="gname" style="padding-top:10px"><b>${p.name ? esc(p.name) : "<span class=mute>Add a name</span>"}</b><br><span class="small mute">${p.photos} photo${p.photos === 1 ? "" : "s"}</span></div></div>`).join("")}</div>`);
   m.querySelectorAll("[data-p]").forEach(c => c.onclick = () => { state.person = c.dataset.p; tabPeople(); });
+  const pson = $("pson"); if (pson) pson.onclick = () => openTab("search");
   const ph = $("ph"); if (ph) ph.onclick = () => { state.showHidden = !state.showHidden; tabPeople(); };
 }
 
@@ -2545,9 +2547,9 @@ async function tabTrash() {
   const m = $("main"); const d = await api("/api/trash");
   m.innerHTML = head("04", "Storage", "", "Trash", `Deleted items are kept for ${d.days} days and then removed automatically. Items in the trash count toward your storage until it is emptied.`) + `
   <div class="card">${d.items.length ? `<div class="toolbar" style="margin:0 0 6px"><span style="flex:1"></span><button class="danger" id="empty">${ico("trash")} Empty trash</button></div>` : ""}
-  <div class="tscroll"><table class="stack"><thead><tr><th>Name</th><th class="hide-sm">Was in</th><th class="hide-sm">Size</th><th>Deleted</th><th></th></tr></thead><tbody>${d.items.map(i => `<tr><td><span class="ttl"><span class="ft k-${i.dir ? "folder" : "file"}" style="width:36px;height:36px;border-radius:11px">${ico(i.dir ? "folder" : "file")}</span>${esc(i.name)}</span></td>
+  ${!d.items.length ? `<div class="empty" style="padding:34px 0">${NEST}<b>The trash is empty</b><span>Deleted items appear here.</span></div>` : `<div class="tscroll"><table class="stack"><thead><tr><th>Name</th><th class="hide-sm">Was in</th><th class="hide-sm">Size</th><th>Deleted</th><th></th></tr></thead><tbody>${d.items.map(i => `<tr><td><span class="ttl"><span class="ft k-${i.dir ? "folder" : "file"}" style="width:36px;height:36px;border-radius:11px">${ico(i.dir ? "folder" : "file")}</span>${esc(i.name)}</span></td>
   <td class="mute mono small" data-l="Was in">${esc(i.orig.slice(0, i.orig.lastIndexOf("/")) || "/")}</td><td class="mute mono small">${fmt(i.size)}</td><td class="mute mono small" data-l="Deleted">${new Date(i.deleted * 1000).toLocaleDateString()}</td>
-  <td class="actions"><button class="ghost" data-r="${esc(i.id)}">${ico("restore")} Restore</button><button class="danger" data-d="${esc(i.id)}">Delete forever</button></td></tr>`).join("") || `<tr><td colspan="5"><div class="empty" style="padding:34px 0">${NEST}<b>The trash is empty</b><span>Deleted items appear here.</span></div></td></tr>`}</tbody></table></div></div>`;
+  <td class="actions"><button class="ghost" data-r="${esc(i.id)}">${ico("restore")} Restore</button><button class="danger" data-d="${esc(i.id)}">Delete forever</button></td></tr>`).join("")}</tbody></table></div>`}</div>`;
   m.querySelectorAll("[data-r]").forEach(b => b.onclick = guard(async () => { const r = await api("/api/trash/restore", { body: { id: b.dataset.r } }); toast("Restored to " + r.restored); tabTrash(); }));
   m.querySelectorAll("[data-d]").forEach(b => b.onclick = guard(async () => { if (confirm("Delete forever? This can't be undone.")) { await api("/api/trash/delete", { body: { id: b.dataset.d } }); tabTrash(); } }));
   const e = $("empty"); if (e) e.onclick = guard(async () => { if (confirm("Permanently delete everything in the trash?")) { await api("/api/trash/empty", { body: {} }); tabTrash(); } });
