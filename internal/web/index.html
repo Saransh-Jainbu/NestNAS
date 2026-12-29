@@ -304,8 +304,10 @@ button.ghost.on{background:var(--tint);color:var(--accent);border-color:var(--ac
 .vppl{position:absolute;left:0;right:0;bottom:16px;display:flex;gap:8px;justify-content:center;flex-wrap:wrap;padding:0 70px;pointer-events:none;z-index:2}
 .vchip{pointer-events:auto;display:flex;align-items:center;gap:8px;padding:4px 14px 4px 4px;border-radius:999px;background:var(--glass);border:1px solid var(--line);color:var(--text);font-size:13px;min-height:0;backdrop-filter:blur(8px)}
 .vchip img{width:30px;height:30px;border-radius:50%;object-fit:cover}
-.vimg{max-width:100%;max-height:100%;object-fit:contain;cursor:zoom-in;border-radius:6px}
-.vimg.zoom{max-width:none;max-height:none;cursor:zoom-out}
+.vstage.zoomable{position:relative;overflow:hidden;touch-action:none}
+.vimg{max-width:100%;max-height:100%;object-fit:contain;cursor:zoom-in;border-radius:6px;user-select:none;-webkit-user-drag:none}
+.vimg.zoom{cursor:grab}
+.vzoom-reset{position:absolute;top:12px;right:12px;margin:0;z-index:2;background:var(--glass)}
 .vmedia{max-width:100%;max-height:100%;border-radius:10px}
 .player{background:#000;color:#fff}.player .vtitle,.player .ib,.player button.ghost{color:#fff!important}
 .player .vbar{flex-wrap:wrap}.player select{width:auto;max-width:46vw}
@@ -1722,6 +1724,56 @@ function buildGroups(items, group) {
 }
 
 // Full-screen viewer: images, video, audio, PDFs and text, with ← → keys and swipe between files.
+// Pinch, wheel and double-tap zoom for the viewer's photo, with panning that keeps it on screen.
+function zoomable(img, stage) {
+  let s = 1, x = 0, y = 0, last = null, gap = 0, down = null, tap = null;
+  const points = new Map();
+  const reset = document.createElement("button");
+  reset.type = "button"; reset.className = "ghost vzoom-reset"; reset.textContent = "Reset zoom"; reset.hidden = true;
+  stage.appendChild(reset);
+  const apply = () => {
+    const mx = Math.max(0, (img.offsetWidth * s - stage.clientWidth) / 2), my = Math.max(0, (img.offsetHeight * s - stage.clientHeight) / 2);
+    x = Math.min(mx, Math.max(-mx, x)); y = Math.min(my, Math.max(-my, y));
+    img.style.transform = s > 1 ? `translate(${x}px,${y}px) scale(${s})` : "";
+    img.classList.toggle("zoom", s > 1); reset.hidden = s <= 1;
+  };
+  // zoomTo keeps the spot under (px, py) where it is.
+  const zoomTo = (n, px, py) => {
+    n = Math.min(5, Math.max(1, n)); if (n < 1.02) n = 1;
+    const r = stage.getBoundingClientRect(), cx = px - r.left - r.width / 2, cy = py - r.top - r.height / 2;
+    x = cx - (cx - x) * n / s; y = cy - (cy - y) * n / s; s = n; apply();
+  };
+  const pair = () => { const [a, b] = [...points.values()]; return { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2, d: Math.hypot(a.x - b.x, a.y - b.y) }; };
+  reset.onclick = () => { s = 1; x = y = 0; apply(); };
+  stage.onwheel = e => { e.preventDefault(); zoomTo(s * Math.exp(-e.deltaY * (e.deltaMode ? .05 : .002)), e.clientX, e.clientY); };
+  img.onpointerdown = e => {
+    if (e.button) return;
+    e.preventDefault(); img.setPointerCapture(e.pointerId);
+    points.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    down = points.size === 1 ? { x: e.clientX, y: e.clientY } : null;
+    last = { x: e.clientX, y: e.clientY }; if (points.size === 2) { last = pair(); gap = last.d; }
+  };
+  img.onpointermove = e => {
+    if (!points.has(e.pointerId)) return;
+    points.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if (down && Math.hypot(e.clientX - down.x, e.clientY - down.y) > 10) down = null;
+    if (points.size === 2) {
+      const now = pair(); x += now.x - last.x; y += now.y - last.y;
+      zoomTo(gap ? s * now.d / gap : s, now.x, now.y); last = now; gap = now.d;
+    } else if (points.size === 1 && s > 1) { x += e.clientX - last.x; y += e.clientY - last.y; last = { x: e.clientX, y: e.clientY }; apply(); }
+  };
+  const up = e => {
+    if (!points.delete(e.pointerId)) return;
+    if (points.size === 1) { last = [...points.values()][0]; return; }
+    if (!down || e.type !== "pointerup") { tap = null; return; }
+    if (tap && e.timeStamp - tap.t < 320 && Math.hypot(e.clientX - tap.x, e.clientY - tap.y) < 40) {
+      tap = null; zoomTo(s > 1 ? 1 : 2.5, e.clientX, e.clientY);
+    } else tap = { t: e.timeStamp, x: e.clientX, y: e.clientY };
+  };
+  img.onpointerup = img.onpointercancel = up;
+  img.onload = apply;
+}
+
 function openViewer(items, start, shared) {
   let i = Math.max(0, start);
   const ov = document.createElement("div"); ov.className = "viewer";
@@ -1733,10 +1785,11 @@ function openViewer(items, start, shared) {
   const src = it => shared ? shared("view", it.path) : "/api/view?path=" + encodeURIComponent(it.path);
   function show() {
     const it = items[i], st = q("vs"); st.innerHTML = "";
+    st.classList.toggle("zoomable", it.kind === "image"); st.onwheel = null;
     q("vt").textContent = it.name; q("vc").textContent = items.length > 1 ? `${i + 1} / ${items.length}` : "";
     q("vp").hidden = q("vn").hidden = items.length < 2;
     let el;
-    if (it.kind === "image") { el = document.createElement("img"); el.src = src(it); el.alt = it.name; el.className = "vimg"; el.onclick = () => el.classList.toggle("zoom"); }
+    if (it.kind === "image") { el = document.createElement("img"); el.src = src(it); el.alt = it.name; el.className = "vimg"; }
     else if (it.kind === "video" && !shared && !playsHere(it.path)) { el = document.createElement("button"); el.textContent = "Play"; el.onclick = () => { close(); openPlayer(it.path); }; }
     else if (it.kind === "video") { el = document.createElement("video"); el.src = src(it); el.controls = true; el.autoplay = true; el.playsInline = true; el.className = "vmedia"; }
     else if (it.kind === "audio") { el = document.createElement("audio"); el.src = src(it); el.controls = true; el.autoplay = true; }
@@ -1747,6 +1800,7 @@ function openViewer(items, start, shared) {
     }
     el.onerror = () => { st.innerHTML = `<div class="vmsg">Can't show this file here. Use Download.</div>`; };
     st.appendChild(el);
+    if (it.kind === "image") zoomable(el, st);
     const nx = items[(i + 1) % items.length]; if (items.length > 1 && nx.kind === "image") new Image().src = src(nx); // preload the next photo
     const vp = q("vppl"); vp.innerHTML = "";
     if (!shared && it.kind === "image") api("/api/people/photo?path=" + encodeURIComponent(it.path)).then(r => {
@@ -1762,7 +1816,8 @@ function openViewer(items, start, shared) {
   q("vx").onclick = close; q("vp").onclick = () => go(-1); q("vn").onclick = () => go(1);
   q("vd").onclick = () => { location.href = shared ? shared("download", items[i].path) : "/api/download?path=" + encodeURIComponent(items[i].path); };
   let sx = null;
-  ov.addEventListener("touchstart", e => { sx = e.touches[0].clientX; }, { passive: true });
+  // Swiping changes the file, unless two fingers are down or the photo is zoomed in.
+  ov.addEventListener("touchstart", e => { sx = e.touches.length > 1 || ov.querySelector(".vimg.zoom") ? null : e.touches[0].clientX; }, { passive: true });
   ov.addEventListener("touchend", e => { if (sx === null || items.length < 2) return; const dx = e.changedTouches[0].clientX - sx; sx = null; if (Math.abs(dx) > 60) go(dx < 0 ? 1 : -1); });
   ov.addEventListener("click", e => { if (e.target === ov || e.target.id === "vs") close(); });
   show();
