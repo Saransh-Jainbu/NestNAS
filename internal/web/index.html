@@ -2579,6 +2579,9 @@ async function tabDuplicates() {
         status.textContent = d.groups.length
           ? `Showing the first ${d.groups.length} ${d.groups.length === 1 ? "group" : "groups"}. Move some copies to Trash and scan again to see more. Scans check at most ${entryLimit} files and folders.`
           : `No duplicates found in the entries checked. The scan is limited to ${entryLimit} files and folders.`;
+        if (d.timed_out) status.textContent = d.groups.length
+          ? `The scan ran out of time. Showing ${d.groups.length} ${d.groups.length === 1 ? "group" : "groups"} found so far; there may be more.`
+          : "The scan ran out of time before it confirmed any duplicates. There may still be some.";
       }
       results.replaceChildren();
       if (scanning) timer = setTimeout(() => { if (m.isConnected) refresh(); }, 900);

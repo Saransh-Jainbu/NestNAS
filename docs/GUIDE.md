@@ -445,8 +445,8 @@ storage. It searches only your own active files. It skips Trash, versions,
 snapshots, symbolic links, and empty files. It checks up to 100,000 files and
 folders and shows up to 256 matching files, largest first. If either limit
 cuts the results short, the dashboard labels them as partial. Move extra copies
-to Trash and scan again to see more. A scan that reaches its two-minute timeout
-does not show results. Only one scan runs at a time.
+to Trash and scan again to see more. A scan stops after two minutes and shows
+the matches it has confirmed by then. Only one scan runs at a time.
 
 Review the paths and use **Move to Trash** next to a copy you no longer need.
 NestNAS checks that a separate identical copy is still available before moving

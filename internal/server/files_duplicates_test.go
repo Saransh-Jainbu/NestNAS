@@ -363,3 +363,47 @@ func TestDuplicateTrashTimeoutDoesNotMoveEitherFile(t *testing.T) {
 		t.Fatalf("retry returned %d %s", w.Code, w.Body)
 	}
 }
+
+// expiringContext reports an expired deadline after a fixed number of checks,
+// which stops a scan at the same point on any machine.
+type expiringContext struct {
+	context.Context
+	left *int
+}
+
+func (c expiringContext) Err() error {
+	if *c.left <= 0 {
+		return context.DeadlineExceeded
+	}
+	*c.left--
+	return nil
+}
+
+func TestScanDuplicatesKeepsResultsAtDeadline(t *testing.T) {
+	s := newTestServer(t, t.TempDir())
+	root := filepath.Join(s.st.StoragePath(), "users", "admin")
+	for name, body := range map[string]string{"a": "a longer pair", "b": "a longer pair", "c": "short", "d": "short"} {
+		saveDuplicateFixture(t, root, name, body)
+	}
+	partial := false
+	for checks := 0; checks < 200; checks++ {
+		left := checks
+		groups, truncated, err := s.scanDuplicateProgress(expiringContext{context.Background(), &left}, root, nil, duplicateEntryLimit)
+		for _, g := range groups {
+			if len(g.Files) < 2 {
+				t.Fatalf("after %d checks: group with one file: %+v", checks, g)
+			}
+		}
+		if err == nil {
+			if !partial || len(groups) != 2 || truncated {
+				t.Fatalf("complete scan: partial seen %v, groups %d, truncated %v", partial, len(groups), truncated)
+			}
+			return
+		}
+		if !errors.Is(err, context.DeadlineExceeded) || !truncated {
+			t.Fatalf("after %d checks: truncated %v, err %v", checks, truncated, err)
+		}
+		partial = partial || len(groups) == 1
+	}
+	t.Fatal("scan never completed")
+}

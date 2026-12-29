@@ -35,6 +35,7 @@ type duplicateJob struct {
 	phase, message string
 	groups         []duplicateGroup
 	truncated      bool
+	timedOut       bool
 	checked        atomic.Int64
 	expires        time.Time
 }
@@ -115,7 +116,7 @@ func (s *Server) writeDuplicateJob(w http.ResponseWriter, job *duplicateJob) {
 		jsonOut(w, 200, map[string]any{"phase": "idle", "groups": []duplicateGroup{}})
 		return
 	}
-	jsonOut(w, 200, map[string]any{"id": job.id, "phase": job.phase, "checked": job.checked.Load(), "error": job.message, "groups": job.groups, "truncated": job.truncated, "entry_limit": duplicateEntryLimit})
+	jsonOut(w, 200, map[string]any{"id": job.id, "phase": job.phase, "checked": job.checked.Load(), "error": job.message, "groups": job.groups, "truncated": job.truncated, "timed_out": job.timedOut, "entry_limit": duplicateEntryLimit})
 }
 
 func (s *Server) runDuplicateJob(ctx context.Context, job *duplicateJob) {
@@ -137,6 +138,10 @@ func (s *Server) runDuplicateJob(ctx context.Context, job *duplicateJob) {
 		job.phase = "ready"
 		job.groups = groups
 		job.truncated = truncated
+	case errors.Is(err, context.DeadlineExceeded):
+		job.phase = "ready"
+		job.groups = groups
+		job.truncated, job.timedOut = true, true
 	default:
 		job.phase = "failed"
 		job.message = "The scan could not finish. Check that storage is connected and files are not changing, then try again."

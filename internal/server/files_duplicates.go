@@ -40,6 +40,8 @@ type duplicateCandidate struct {
 }
 
 // scanDuplicateProgress reads only the user's active tree. It never mutates files.
+// When ctx runs out of time it returns the groups confirmed so far together with
+// context.DeadlineExceeded. A cancelled scan returns nothing.
 func (s *Server) scanDuplicateProgress(ctx context.Context, root string, progress *atomic.Int64, entryLimit int) ([]duplicateGroup, bool, error) {
 	bySize := map[int64][]duplicateCandidate{}
 	err := walkDuplicateEntries(ctx, root, entryLimit, func(rel string, d fs.DirEntry) error {
@@ -68,7 +70,8 @@ func (s *Server) scanDuplicateProgress(ctx context.Context, root string, progres
 		return nil
 	})
 	entryLimited := errors.Is(err, errDuplicateScanLimit)
-	if err != nil && !entryLimited {
+	timedOut := errors.Is(err, context.DeadlineExceeded)
+	if err != nil && !entryLimited && !timedOut {
 		return nil, false, err
 	}
 
@@ -86,7 +89,10 @@ func (s *Server) scanDuplicateProgress(ctx context.Context, root string, progres
 		matches := map[[sha256.Size]byte][]duplicateFile{}
 		seen := map[[2]uint64]bool{}
 		for _, c := range candidates {
-			if err := ctx.Err(); err != nil {
+			if err := ctx.Err(); errors.Is(err, context.DeadlineExceeded) {
+				timedOut = true
+				break
+			} else if err != nil {
 				return nil, false, err
 			}
 			if key, ok := fileKey(c.info); ok {
@@ -97,6 +103,10 @@ func (s *Server) scanDuplicateProgress(ctx context.Context, root string, progres
 				seen[key] = true
 			}
 			sum, err := s.hashDuplicate(ctx, root, c, size, buf)
+			if errors.Is(err, context.DeadlineExceeded) {
+				timedOut = true
+				break
+			}
 			if err != nil {
 				return nil, false, err
 			}
@@ -113,16 +123,18 @@ func (s *Server) scanDuplicateProgress(ctx context.Context, root string, progres
 		sort.Slice(sameSize, func(i, j int) bool {
 			return sameSize[i].Files[0].Path < sameSize[j].Files[0].Path
 		})
-		if err := ctx.Err(); err != nil {
-			return nil, false, err
-		}
 		var resultLimited bool
 		groups, resultLimited = capDuplicateGroups(groups)
+		if timedOut {
+			break
+		}
 		if resultLimited {
 			return groups, true, nil
 		}
 	}
-	if err := ctx.Err(); err != nil {
+	if err := ctx.Err(); errors.Is(err, context.DeadlineExceeded) || timedOut {
+		return groups, true, context.DeadlineExceeded
+	} else if err != nil {
 		return nil, false, err
 	}
 	return groups, entryLimited, nil
