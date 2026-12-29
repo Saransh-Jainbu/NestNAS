@@ -23,10 +23,10 @@ final class Downloader {
 
     static void start(Activity a, String url, String disposition, String mime, X509Certificate ca) {
         if (url.startsWith("blob:") || url.startsWith("data:")) {
-            Toast.makeText(a, "Save this from NestNAS on your computer.", Toast.LENGTH_LONG).show();
+            Toast.makeText(a, R.string.save_from_computer, Toast.LENGTH_LONG).show();
             return;
         }
-        Toast.makeText(a, "Downloading…", Toast.LENGTH_SHORT).show();
+        Toast.makeText(a, R.string.downloading, Toast.LENGTH_SHORT).show();
         new Thread(() -> {
             String msg;
             HttpURLConnection c = null;
@@ -37,7 +37,7 @@ final class Downloader {
                 if (cookie != null) c.setRequestProperty("Cookie", cookie);
                 c.setConnectTimeout(15000);
                 c.setReadTimeout(60000);
-                if (c.getResponseCode() != 200) throw new Exception("the NAS answered " + c.getResponseCode());
+                if (c.getResponseCode() != 200) throw new Exception(a.getString(R.string.nas_answered, c.getResponseCode()));
                 String cd = c.getHeaderField("Content-Disposition");
                 String type = c.getContentType() != null ? c.getContentType() : mime;
                 String name = URLUtil.guessFileName(url, cd != null ? cd : disposition, type);
@@ -47,7 +47,7 @@ final class Downloader {
                 if (type != null) v.put(MediaStore.Downloads.MIME_TYPE, type.split(";")[0]);
                 v.put(MediaStore.Downloads.IS_PENDING, 1);
                 Uri item = r.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, v);
-                if (item == null) throw new Exception("no space in Downloads");
+                if (item == null) throw new Exception(a.getString(R.string.no_space_in_downloads));
                 try (InputStream in = c.getInputStream(); OutputStream out = r.openOutputStream(item)) {
                     byte[] buf = new byte[64 * 1024];
                     for (int n; (n = in.read(buf)) > 0; ) out.write(buf, 0, n);
@@ -58,9 +58,9 @@ final class Downloader {
                 v.clear();
                 v.put(MediaStore.Downloads.IS_PENDING, 0);
                 r.update(item, v, null, null);
-                msg = "Saved to Downloads: " + name;
+                msg = a.getString(R.string.saved_to_downloads, name);
             } catch (Exception e) {
-                msg = "Download failed: " + e.getMessage();
+                msg = a.getString(R.string.download_failed, e.getMessage());
             } finally {
                 if (c != null) c.disconnect();
             }

@@ -1,6 +1,8 @@
 package server
 
 import (
+	"encoding/json"
+	"net/http/httptest"
 	"os"
 	"path/filepath"
 	"sync/atomic"
@@ -115,5 +117,38 @@ func TestLegacyStorageAdopted(t *testing.T) {
 	os.Remove(filepath.Join(s.st.StoragePath(), markerName))
 	if !recheck(s) || s.st.StorageID() == "" {
 		t.Fatal("existing storage should be adopted and stamped")
+	}
+}
+
+func TestSystemOmitsDiskSpaceWhenUnplugged(t *testing.T) {
+	root := t.TempDir()
+	mount := filepath.Join(root, "DRIVE")
+	s := newTestServer(t, mount)
+	admin, ok := s.st.User("admin")
+	if !ok {
+		t.Fatal("missing admin user")
+	}
+	// Simulate an unmounted drive whose mount-point directory still exists on the host disk.
+	os.RemoveAll(s.st.StoragePath())
+	if err := os.MkdirAll(s.st.StoragePath(), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if recheck(s) {
+		t.Fatal("storage should be unavailable without identity marker")
+	}
+	w := httptest.NewRecorder()
+	s.system(w, httptest.NewRequest("GET", "/api/system", nil), admin)
+	if w.Code != 200 {
+		t.Fatalf("status = %d, want 200", w.Code)
+	}
+	var got struct {
+		DiskFree  int64 `json:"disk_free"`
+		DiskTotal int64 `json:"disk_total"`
+	}
+	if err := json.Unmarshal(w.Body.Bytes(), &got); err != nil {
+		t.Fatal(err)
+	}
+	if got.DiskFree != 0 || got.DiskTotal != 0 {
+		t.Fatalf("got disk_free=%d disk_total=%d when unplugged, want 0, 0", got.DiskFree, got.DiskTotal)
 	}
 }

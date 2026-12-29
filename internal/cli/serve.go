@@ -28,15 +28,20 @@ func Serve(args []string, version string) {
 	setupPort := fs.Int("setup-port", envInt("NESTNAS_SETUP_PORT", 8081), "plain-HTTP port serving ONLY the public certificate for new devices (-1 to disable)")
 	home := fs.String("home", app.DefaultHome(), "where NestNAS keeps its settings")
 	addr := fs.String("listen", "0.0.0.0", "address the HTTPS port listens on (127.0.0.1 = this machine only)")
+	noBrowser := fs.Bool("no-browser", false, "don't open the browser on first start")
 	_ = fs.Parse(args)
+	openBrowser := func(url string) bool { return !*noBrowser && openBrowser(url) }
 
 	in, err := app.Start(app.Options{Home: *home, Port: *port, TLSPort: *tlsPort, SetupPort: *setupPort, Listen: *addr, Version: version})
 	if err != nil {
 		if errors.Is(err, config.ErrLocked) {
 			fmt.Fprintln(os.Stderr, "NestNAS is already running with these settings.")
+			if app.Probe(*port) { // started a second time, for example by double-clicking it again
+				openBrowser(fmt.Sprintf("http://localhost:%d", *port))
+			}
 			os.Exit(1)
 		}
-		fatal(err)
+		fatal(errors.New(app.StartProblem(err)))
 	}
 	if exe, err := os.Executable(); err == nil {
 		if real, err := filepath.EvalSymlinks(exe); err == nil {
@@ -53,22 +58,28 @@ func Serve(args []string, version string) {
 		})
 	}
 	fmt.Println("\n  NestNAS is running!")
+	local := fmt.Sprintf("http://localhost:%d", *port)
 	if !in.Configured() {
-		fmt.Println("  First time? Open the link below to finish setup.")
+		// Nothing else works until setup is done, and the page shows the other addresses afterwards.
+		fmt.Printf("\n  Finish setup in your browser:  %s\n", local)
+		if openBrowser(local) {
+			fmt.Println("  It should open by itself in a moment.")
+		}
 		fmt.Println("  No screen on this computer, or running in Docker? Run: nestnas setup")
-	}
-	fmt.Printf("\n  On this laptop:                  http://localhost:%d\n", *port)
-	if in.TLSPort > 0 {
-		for _, u := range app.DeviceURLs(in.TLSPort) {
-			fmt.Printf("  From other devices (encrypted):  %s\n", u)
-		}
-		fmt.Printf("\n  Encrypted with TLS 1.3. A new phone/computer must install the NestNAS certificate once.\n")
-		if in.SetupPort > 0 {
-			for _, u := range app.SetupURLs(in.SetupPort) {
-				fmt.Printf("  Easiest: open this on the new device:  %s\n", u)
+	} else {
+		fmt.Printf("\n  On this laptop:                  http://localhost:%d\n", *port)
+		if in.TLSPort > 0 {
+			for _, u := range app.DeviceURLs(in.TLSPort) {
+				fmt.Printf("  From other devices (encrypted):  %s\n", u)
 			}
+			fmt.Printf("\n  Encrypted with TLS 1.3. A new phone/computer must install the NestNAS certificate once.\n")
+			if in.SetupPort > 0 {
+				for _, u := range app.SetupURLs(in.SetupPort) {
+					fmt.Printf("  Easiest: open this on the new device:  %s\n", u)
+				}
+			}
+			fmt.Printf("  Certificate fingerprint:\n  %s\n", in.CAPrint)
 		}
-		fmt.Printf("  Certificate fingerprint:\n  %s\n", in.CAPrint)
 	}
 	fmt.Println("\n  (Ctrl+C to stop)")
 

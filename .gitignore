@@ -12,6 +12,8 @@
 config.json
 vault-auto.key
 *.pem
+# Public test certificate fixtures only; no private keys belong here.
+!android/app/src/test/resources/certs/*.pem
 *.p12
 *.pfx
 *.jks

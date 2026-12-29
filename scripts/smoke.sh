@@ -37,9 +37,75 @@ echo "=== mode: encryption $([ "$ENC" = 1 ] && echo ON || echo off) ==="
 fail=0; ok(){ echo "PASS $1"; }; bad(){ echo "FAIL $1 ($2)"; fail=1; }
 chk(){ [ "$2" = "$3" ] && ok "$1" || bad "$1" "got $2 want $3"; }
 code(){ curl -s -o /dev/null -w '%{http_code}' "$@"; }
+
+# Help command
+help_output=$("$BIN" help 2>&1)
+help_status=$?
+chk "help exits successfully" "$help_status" 0
+chk "help usage" "$(printf '%s\n' "$help_output" | grep -c '^Usage:')" 1
+chk "help commands section" "$(printf '%s\n' "$help_output" | grep -c '^Commands:')" 1
+chk "help serve description" "$(printf '%s\n' "$help_output" | grep -c 'Start the NestNAS server')" 1
+chk "help version description" "$(printf '%s\n' "$help_output" | grep -c 'Show the NestNAS version')" 1
+
+# --help alias
+long_help_output=$("$BIN" --help 2>&1)
+long_help_status=$?
+chk "--help exits successfully" "$long_help_status" 0
+chk "--help usage" "$(printf '%s\n' "$long_help_output" | grep -c '^Usage:')" 1
+
+# -h alias
+short_help_output=$("$BIN" -h 2>&1)
+short_help_status=$?
+chk "-h exits successfully" "$short_help_status" 0
+chk "-h usage" "$(printf '%s\n' "$short_help_output" | grep -c '^Usage:')" 1
+
+# Serve-specific help
+serve_help_output=$("$BIN" serve -h 2>&1)
+serve_help_status=$?
+chk "serve -h exits successfully" "$serve_help_status" 0
+chk "serve -h shows server options" "$(printf '%s\n' "$serve_help_output" | grep -c 'Usage of serve')" 1
+chk "serve -h shows port option" "$(printf '%s\n' "$serve_help_output" | grep -c '^[[:space:]]*-port')" 1
+
+# Unknown command
+unknown_output=$("$BIN" unknown-command 2>&1)
+unknown_status=$?
+chk "unknown command exits with code 2" "$unknown_status" 2
+chk "unknown command displays full help" "$([ "$unknown_output" = "$help_output" ] && echo yes || echo no)" yes
+
 C="curl -s -b $J -c $J"
 
-chk "version: shows the Go version and the platform" "$("$BIN" version | grep -cE '^nestnas .+ \(go[0-9.]+.*, [a-z0-9]+/[a-z0-9]+\)$')" 1
+# version output
+version_output=$("$BIN" version 2>&1)
+short_version_output=$("$BIN" -v 2>&1)
+long_version_output=$("$BIN" --version 2>&1)
+
+# bash variable for version pattern
+VERSION_PATTERN='^nestnas .+ \(go[0-9.]+.*, [a-z0-9]+/[a-z0-9]+\)$'
+
+# check flag version prints the expected format
+chk "version: shows the Go version and the platform" "$("$BIN" version | grep -cE "$VERSION_PATTERN")" 1
+
+# check flag -v prints the same output as flag version
+chk "version: -v flag matches version flag output" "$short_version_output" "$version_output"
+# check flag --version prints the same output as flag version
+chk "version: --version flag matches version flag output" "$long_version_output" "$version_output"
+
+# check version commands exit successfully
+#version
+"$BIN" version >/dev/null 2>&1
+version_status=$?
+chk "version: version command exits with status code 0" "$version_status" 0
+
+#short_version = -v
+"$BIN" -v >/dev/null 2>&1
+short_version=$?
+chk "version: -v command exits with status code 0" "$short_version" 0
+
+#long_version = --version
+"$BIN" --version >/dev/null 2>&1
+long_version=$?
+chk "version: --version command exits with status code 0" "$long_version" 0
+
 chk "status needs setup" "$(curl -s $B/api/status | grep -o '"setup_needed":true')" '"setup_needed":true'
 chk "setup folder picker works locally" "$(curl -s "$B/api/setup/browse?path=$T" | grep -c '"writable":true')" 1
 chk "folder picker rejects foreign Host header" "$(code -H 'Host: evil.example.com' "$B/api/setup/browse")" 421
@@ -74,6 +140,9 @@ chk "add user" "$(code -b $J -X POST -d '{"name":"bob","password":"bobpass123","
 BJ="$T/bob"
 chk "bob login" "$(code -c $BJ -X POST -d '{"username":"bob","password":"bobpass123"}' $B/api/login)" 200
 chk "bob cannot see admin files" "$(curl -s -b $BJ "$B/api/list?path=/docs" | grep -c f.txt)" 0
+chk "connected devices: login required" "$(code $B/api/devices)" 401
+chk "connected devices: admins only" "$(code -b $BJ $B/api/devices)" 403
+chk "connected devices: admin" "$(code -b $J $B/api/devices)" 200
 chk "bob not admin" "$(code -b $BJ $B/api/users)" 403
 chk "bad login" "$(code -X POST -d '{"username":"bob","password":"nope"}' $B/api/login)" 401
 mkdir -p "$T/store/users/admin/site"; echo '<h1>hi</h1>' > "$T/store/users/admin/site/index.html"
@@ -835,6 +904,7 @@ chk "monitor: an upload is counted as received bytes" "$(python3 -c "a,b=map(int
 chk "monitor: a download is counted as sent bytes" "$(python3 -c "a,b=map(int,'$M0'.split());c,d=map(int,'$M1'.split());print('yes' if d-b>=300000 else 'no')")" yes
 chk "monitor: polling the monitor is not counted as traffic" "$(for i in 1 2 3; do $C $B/api/monitor >/dev/null; done; $C $B/api/monitor | python3 -c "import sys,json;d=json.load(sys.stdin);print(d['transfer']['total_in'],d['transfer']['total_out'])")" "$M1"
 chk "monitor: reports status, alerts, drive, history and system" "$($C $B/api/monitor | python3 -c "import sys,json;d=json.load(sys.stdin);print(all(k in d for k in ['status','alerts','transfer','drive','history','system']) and isinstance(d['alerts'],list))")" True
+chk "monitor: CPU reading is a percentage or unavailable" "$($C $B/api/monitor | python3 -c "import sys,json;v=json.load(sys.stdin)['system']['cpu_pct'];print(v is None or isinstance(v,(int,float)) and 0<=v<=100)")" True
 chk "monitor: the drive section has usage figures" "$($C $B/api/monitor | python3 -c "import sys,json;d=json.load(sys.stdin)['drive'];print(d['connected'] and d['total']>0 and d['free']>0)")" True
 chk "monitor: downloads still work after counting (range request)" "$($C -H 'Range: bytes=0-9' "$B/api/download?path=/speed.bin" | wc -c)" 10
 

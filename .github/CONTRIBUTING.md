@@ -4,6 +4,8 @@ Thanks for helping! NestNAS's promise is **"anyone can turn a laptop into a NAS"
 
 Read [`AGENTS.md`](../AGENTS.md) before changing server code: it lists the hard constraints (standard library only, no frontend build for the dashboard) and the security rules every change must keep.
 
+For dashboard UI changes, read the [dashboard design guide](../docs/DESIGN.md) for colour tokens, typography, spacing and reusable components.
+
 ## Setup
 
 You need:
@@ -48,7 +50,7 @@ SMOKE_ENCRYPT=1 ./scripts/smoke.sh ./nestnas.exe
 
 | Part | Folder | Needs | Build |
 |---|---|---|---|
-| Desktop app | `desktop/` | Linux: `libgtk-3-dev libwebkit2gtk-4.0-dev`. Windows: WebView2 (built into Windows 10 and 11) | `make desktop` |
+| Desktop app | `desktop/` | Linux: `libgtk-3-dev libwebkit2gtk-4.1-dev`. Windows: WebView2 (built into Windows 10 and 11) | `make desktop` |
 | Android app | `android/` | JDK 17, Android SDK 34, Gradle 8.9 | `gradle -p android assembleDebug` |
 | Website | `site/` | Node.js 22 | `cd site && npm install && npm run dev` |
 

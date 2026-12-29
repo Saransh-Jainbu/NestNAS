@@ -3,6 +3,7 @@ package main
 
 import (
 	"fmt"
+	"io"
 	"os"
 	"runtime"
 
@@ -21,10 +22,17 @@ func versionString() string {
 func main() {
 	cmd := "serve"
 	args := os.Args[1:]
-	if len(args) > 0 && len(args[0]) > 0 && args[0][0] != '-' {
+	if len(args) > 0 && (args[0] == "--help" || args[0] == "-h") {
+		cmd = "help"
+	} else if len(args) > 0 && (args[0] == "-v" || args[0] == "--version") {
+		cmd = "version"
+		args = args[1:]
+	} else if len(args) > 0 && len(args[0]) > 0 && args[0][0] != '-' {
 		cmd, args = args[0], args[1:]
 	}
 	switch cmd {
+	case "help":
+		printHelp(os.Stdout)
 	case "serve":
 		cli.Serve(args, version)
 	case "setup":
@@ -33,10 +41,29 @@ func main() {
 		cli.User(args)
 	case "service":
 		cli.Service(args)
-	case "version", "-v", "--version":
+	case "version":
 		fmt.Println(versionString())
 	default:
-		fmt.Fprintf(os.Stderr, "usage: nestnas [serve [--port N] [--home DIR]] | setup | user reset-password [--home DIR] <name> | service install|uninstall|status | version\n")
+		printHelp(os.Stderr)
 		os.Exit(2)
 	}
+}
+
+func printHelp(w io.Writer) {
+	fmt.Fprintln(w, `NestNAS - Turn any laptop into a NAS.
+
+Usage:
+  nestnas [command] [flags]
+
+Commands:
+  help                  Show this help message
+  serve                 Start the NestNAS server
+  setup                 Finish first-time setup from the terminal (headless/Docker)
+  user reset-password   Reset a user's password
+  service install       Install NestNAS as a background service
+  service uninstall     Remove the background service
+  service status        Show the service status
+  version               Show the NestNAS version
+
+Run "nestnas serve -h" for server options.`)
 }

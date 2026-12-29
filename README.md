@@ -84,6 +84,7 @@ Have a Mac? The [`macos`](https://github.com/Saransh-Jainbu/NestNAS/issues?q=is%
 
 - [Guide](docs/GUIDE.md): downloads, phones, the network drive, external drives, smart search, updates, security
 - [Security policy](SECURITY.md): the threat model, and how to report a vulnerability
+- [Privacy](https://nestnas.vercel.app/privacy): what the app and server store, and how to delete it
 - [Contributing](.github/CONTRIBUTING.md) and [AGENTS.md](AGENTS.md): code layout and rules. `make test && make smoke` must pass.
 
 MIT licensed. The optional AI models are MIT and Apache-2.0.

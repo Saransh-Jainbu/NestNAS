@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="760" height="260" viewBox="0 0 760 260" role="img">
+<title>Card spacing and component corner radii</title>
+<rect width="760" height="260" rx="14" fill="#05080c"/>
+<g font-family="Arial,sans-serif" font-size="14" fill="#e8f1f8">
+<text x="24" y="30" font-weight="bold">Card layout (schematic)</text>
+<rect x="24" y="46" width="382" height="190" rx="14" fill="#0a0f15" stroke="#1a2430"/>
+<rect x="46" y="68" width="338" height="146" rx="2" fill="none" stroke="#6dc8ff" stroke-dasharray="4 4"/>
+<path d="M24 99h22 M46 99l-5 -3m5 3l-5 3 M24 99l5 -3m-5 3l5 3" stroke="#6dc8ff" fill="none"/>
+<text x="55" y="93" fill="#6dc8ff">22px card padding</text>
+<rect x="58" y="112" width="34" height="34" rx="9" fill="#173347"/><text x="104" y="134" font-weight="bold">Card title</text><path d="M92 151h12" stroke="#6dc8ff"/><text x="58" y="176" fill="#8da2b5">12px header gap</text>
+<text x="433" y="30" font-weight="bold">Effective radii</text>
+<rect x="433" y="48" width="136" height="53" rx="14" fill="#0a0f15" stroke="#6dc8ff"/><text x="451" y="70">Card</text><text x="451" y="89" fill="#8da2b5">14px</text>
+<rect x="585" y="48" width="151" height="53" rx="10" fill="#6dc8ff"/><text x="602" y="70" fill="#03121c">Button / input</text><text x="602" y="89" fill="#03121c">10px</text>
+<rect x="433" y="116" width="136" height="53" rx="8" fill="#0f161e" stroke="#1a2430"/><text x="451" y="137">Icon button</text><text x="451" y="155" fill="#8da2b5">8px</text>
+<rect x="585" y="116" width="151" height="53" rx="99" fill="#173347" stroke="#6dc8ff"/><text x="605" y="137">Switch / pill</text><text x="605" y="155" fill="#8da2b5">99 / 999px</text>
+<text x="433" y="207" fill="#8da2b5" font-size="12">Illustration: not to scale.</text></g></svg>

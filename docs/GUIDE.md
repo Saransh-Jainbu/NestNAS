@@ -5,6 +5,7 @@ Everything beyond the [README](../README.md): installing on each system, connect
 - [Install](#install)
 - [macOS](#macos)
 - [Connect a phone](#connect-a-phone)
+- [Can't connect from another device?](#cant-connect-from-another-device)
 - [Network drive (WebDAV)](#network-drive-webdav)
 - [External drives](#external-drives)
 - [Movies](#movies)
@@ -28,7 +29,7 @@ irm https://raw.githubusercontent.com/Saransh-Jainbu/nestnas/main/install.ps1 | 
 
 The installers pick the right file for your computer, check its SHA-256 checksum, and set NestNAS to start automatically.
 
-Then finish setup on that same computer at `http://localhost:8080`. For safety, setup is not accepted from other devices. For a computer without a screen, such as a Raspberry Pi, forward the port over SSH and open the same address on your own computer:
+Then finish setup on that same computer. The browser opens by itself on first start; if it doesn't, go to `http://localhost:8080` (`nestnas serve --no-browser` keeps it closed). Setup asks for an account, where to keep files and whether to encrypt them, then shows QR codes to open NestNAS on your phone. For safety, setup is not accepted from other devices. For a computer without a screen, such as a Raspberry Pi, forward the port over SSH and open the same address on your own computer:
 
 ```bash
 ssh -L 8080:localhost:8080 you@the-nas-computer
@@ -52,6 +53,20 @@ Get the file for your device from the [latest release](https://github.com/Sarans
 | Android phone (the app, Android 10 or newer) | `NestNAS-android.apk`, see [Android app](#android-app) |
 
 Linux builds are fully static and run on any distribution. Phones and tablets don't run NestNAS; they connect to it through the browser or the [Android app](#android-app).
+
+### Homebrew
+
+On macOS and Linux with a 64-bit Intel/AMD or ARM processor, tap the NestNAS repository by URL and install the formula:
+
+```bash
+brew tap saransh-jainbu/nestnas https://github.com/Saransh-Jainbu/NestNAS.git
+brew install saransh-jainbu/nestnas/nestnas
+nestnas version
+```
+
+The formula verifies the checksum of the matching release binary. Installation does not start a service. To opt into autostart with the existing per-user service setup, run `nestnas service install`, then finish setup on that computer at `http://localhost:8080`. After an upgrade, `brew cleanup` can remove the old version that autostart still points to. If that happens, NestNAS will not start automatically until you run `nestnas service install` again. To avoid this, rerun `nestnas service install` after upgrading if you use autostart.
+
+The formula lives in this repository for now. When a new release is published, update the formula manually in a separate PR: bump the version and all four download URLs and SHA-256 checksums together, then verify the updated formula with Homebrew.
 
 ### Docker
 
@@ -102,7 +117,11 @@ make build
 sudo apt install ./nestnas_*_amd64.deb
 ```
 
-It shows the dashboard in its own window and attaches to the background service if one is running. It needs `libwebkit2gtk-4.0` (Ubuntu 22.04, Debian 12); on newer systems use the plain program and a browser.
+It needs Ubuntu 22.04 or Debian 12, or newer, and shows the dashboard in its own window. If the background service is running, it uses that; otherwise the app runs NestNAS itself, and your other devices can only connect while it runs:
+
+- When you close the window, it asks whether to keep NestNAS running. If you say yes, open NestNAS again to bring the window back.
+- To start it each time you log in, turn on **NestNAS → Start NestNAS when I log in** in its menu.
+- To stop it, choose **NestNAS → Quit**.
 
 **Windows:** there is no download yet; build it from source (needs [Go](https://go.dev/dl/), and the WebView2 runtime that ships with Windows 10 and 11):
 
@@ -174,7 +193,11 @@ A video in the viewer:
 ![Users](../assets/screenshots/macos/users.png)
 ![A normal user's Files page](../assets/screenshots/macos/guest.png)
 
-**Health.** macOS gives fewer readings than Linux or Windows: the drive temperature shows "Not reported", drive health (SMART) shows "Not available", and the processor and memory readings show zero.
+**Health.** On a Mac you can see CPU usage, estimated memory use, storage capacity,
+the filesystem and, on laptops, battery status. CPU readings start when you open
+Health and can take a few seconds to appear. NestNAS estimates memory use from
+anonymous, wired and compressed memory. This can differ from Activity Monitor.
+Drive activity, temperature and SMART readings are unavailable on macOS.
 
 ![Health](../assets/screenshots/macos/health.png)
 
@@ -226,6 +249,23 @@ By default each new device installs NestNAS's certificate once. To skip that, gi
 NestNAS points `myhome.duckdns.org` to the laptop's home-network address and gets a certificate from Let's Encrypt, which every phone and browser already trusts. Then open `https://myhome.duckdns.org:8443`: no warning, nothing to install, and the QR code uses this address. NestNAS renews the certificate and updates the address by itself. The IP addresses keep using NestNAS's own certificate. A few routers block names that point to a home address (DNS rebinding protection); on those networks, use the certificate steps above.
 
 Away from home, use [Tailscale](https://tailscale.com) (free). The Connect & security tab walks you through it. Never port-forward NestNAS to the internet.
+
+## Can't connect from another device?
+
+**Connect & security** on the laptop shows the current address, and the same list under *Can't connect from another device?*.
+
+1. **Type the whole address**, for example `https://192.168.1.20:8443`. The address without `https://` and `:8443` doesn't work, and port 8080 only works on the laptop itself.
+2. **A certificate warning means it works.** [Install the certificate](#connect-a-phone), or choose *Advanced* and continue.
+3. **Use the same network.** Turn off mobile data and any VPN on the phone. The laptop's address changes when it joins another network or when a phone hotspot restarts.
+4. **Check the laptop's firewall.** On Ubuntu, `sudo ufw status` shows whether it is on. If it is:
+   ```bash
+   sudo ufw allow 8443/tcp && sudo ufw allow 8081/tcp
+   ```
+   On Windows, allow NestNAS on private networks under *Windows Security → Firewall & network protection → Allow an app through firewall*.
+5. **Some networks keep devices apart:** guest, hotel and college Wi-Fi, and some phone hotspots. NestNAS can't change that. Use your home Wi-Fi, or Tailscale on both devices.
+6. **Keep the laptop awake** and NestNAS running.
+
+**What the browser's message means:** *connection refused* means the laptop was reached but NestNAS isn't running there. *Timed out* or *unreachable* means the network or a firewall is in the way, or the address is old.
 
 ## Network drive (WebDAV)
 

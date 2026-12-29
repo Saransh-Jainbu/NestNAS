@@ -28,7 +28,7 @@ func (o Opts) args() []string {
 	if o.SetupPort != 0 {
 		a = append(a, "--setup-port", fmt.Sprint(o.SetupPort))
 	}
-	return append(a, "--home", o.Home)
+	return append(a, "--no-browser", "--home", o.Home) // `service install` opens it once itself
 }
 
 // ---------- rendering (pure, unit-tested) ----------

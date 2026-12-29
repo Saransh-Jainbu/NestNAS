@@ -165,8 +165,9 @@ func (s *Server) upload(w http.ResponseWriter, r *http.Request, u config.User) {
 		jerr(w, 409, "A folder with that name exists")
 		return
 	} else if err == nil && backup {
-		if fi.Mode().IsRegular() && r.ContentLength >= 0 && s.plainSize(dest, fi) == r.ContentLength {
-			jsonOut(w, 200, map[string]interface{}{"ok": true, "skipped": true, "saved": name}) // already backed up
+		mt, _ := strconv.ParseInt(q.Get("mtime"), 10, 64)
+		if matched, ok := s.backupPresent(dest, r.ContentLength, mt); r.ContentLength >= 0 && ok {
+			jsonOut(w, 200, map[string]interface{}{"ok": true, "skipped": true, "saved": filepath.Base(matched)}) // already backed up
 			return
 		}
 		dest = uniqueName(dest) // same name, different content: keep both
