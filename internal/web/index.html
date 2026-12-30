@@ -939,8 +939,33 @@ function viewLogin() {
     <label>Password</label><input id="p" type="password" autocomplete="current-password">
     <div class="err" id="e"></div>
     <button id="go" class="fullbtn">Log in ${ico("chev")}</button>`);
-  const go = async () => { try { await api("/api/login", { body: { username: $("u").value, password: $("p").value } }); boot(); } catch (e) { $("e").textContent = e.message; } };
+  const go = async () => {
+    try {
+      const d = await api("/api/login", { body: { username: $("u").value, password: $("p").value } });
+      if (d && d.totp_required) { viewLoginTOTP(d.challenge); return; }
+      boot();
+    } catch (e) { $("e").textContent = e.message; }
+  };
   $("go").onclick = go; $("p").onkeydown = e => { if (e.key === "Enter") go(); }; $("u").focus();
+}
+
+function viewLoginTOTP(challenge) {
+  $app.innerHTML = authShell("Two-factor check", "Two-factor <em>check</em>", `
+    <p class="mute">Enter the 6-digit code from your authenticator app, or a single-use recovery code.</p>
+    <label>Authentication code</label><input id="tc" autocomplete="one-time-code" placeholder="123456 or XXXX-XXXX">
+    <div class="err" id="e"></div>
+    <button id="go" class="fullbtn">Verify ${ico("chev")}</button>
+    <button id="bk" type="button" class="ghost fullbtn" style="margin-top:10px">Back</button>`);
+  const go = async () => {
+    try {
+      await api("/api/login/totp", { body: { challenge, code: $("tc").value } });
+      boot();
+    } catch (e) { $("e").textContent = e.message; }
+  };
+  $("go").onclick = go;
+  $("tc").onkeydown = e => { if (e.key === "Enter") go(); };
+  $("bk").onclick = viewLogin;
+  $("tc").focus();
 }
 
 // A simple folder browser (the server lists folders on this laptop; browsers can't reveal real paths).
@@ -2983,6 +3008,7 @@ async function tabAccount() {
   <div class="card" style="max-width:640px">${cardHead("key", `Change password`)}
     <label>Current password</label><input id="o" type="password" autocomplete="current-password"><label>New password (8+ characters)</label><input id="n" type="password" autocomplete="new-password">
     <div class="err" id="e"></div><button id="go">Change password</button></div>
+  <div class="card" style="max-width:640px" id="totp-card"></div>
   ${state.me.admin ? `<div class="card" style="max-width:640px" id="stc"><p class="mute">Loading…</p></div>` : ""}
   <div class="card" style="max-width:640px" id="about"><p class="mute">Loading…</p></div>`;
   document.querySelectorAll("[data-theme-opt]").forEach(b => b.onclick = () => {
@@ -2994,8 +3020,74 @@ async function tabAccount() {
     });
   });
   aboutCard();
+  renderTOTPCard();
   $("go").onclick = async () => { try { await api("/api/password", { body: { old: $("o").value, new: $("n").value } }); toast("Password changed"); $("o").value = $("n").value = ""; $("e").textContent = ""; } catch (e) { $("e").textContent = e.message; } };
   if (state.me.admin) storageCard();
+}
+
+function renderTOTPCard(recoveryCodes) {
+  const el = $("totp-card"); if (!el || state.tab !== "account") return;
+  if (recoveryCodes && recoveryCodes.length) {
+    el.innerHTML = cardHead("lock", "Two-factor authentication", `<span class="pill ok">On</span>`) + `
+      <p class="small">Save these 8 single-use recovery codes somewhere safe. They are shown only once.</p>
+      <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:8px;margin:10px 0">
+        ${recoveryCodes.map(c => `<code style="padding:8px;border:1px solid var(--line);border-radius:10px;text-align:center">${esc(c)}</code>`).join("")}
+      </div>
+      <div class="toolbar">
+        <button class="ghost" id="t2cp">Copy codes</button>
+        <button id="t2ok">I saved these codes</button>
+      </div>`;
+    $("t2cp").onclick = async () => {
+      try { await navigator.clipboard.writeText(recoveryCodes.join("\n")); toast("Recovery codes copied"); } catch (e) {}
+    };
+    $("t2ok").onclick = () => boot();
+    return;
+  }
+  if (state.me.totp_enabled) {
+    const left = state.me.recovery_codes_left ?? 0;
+    el.innerHTML = cardHead("lock", "Two-factor authentication", `<span class="pill ok">On</span>`) + `
+      <p class="small mute">Signing in asks for a 6-digit authenticator code after your password. ${left} recovery ${left === 1 ? "code" : "codes"} left.</p>
+      <label>Current password</label><input id="t2pw" type="password" autocomplete="current-password">
+      <label>Authenticator or recovery code</label><input id="t2cd" autocomplete="one-time-code" placeholder="123456 or XXXX-XXXX">
+      <div class="err" id="t2e"></div>
+      <button class="ghost" id="t2off">Turn off two-factor</button>`;
+    $("t2off").onclick = async () => {
+      try {
+        await api("/api/totp/disable", { body: { password: $("t2pw").value, code: $("t2cd").value } });
+        toast("Two-factor authentication turned off");
+        boot();
+      } catch (e) { $("t2e").textContent = e.message; }
+    };
+    return;
+  }
+  el.innerHTML = cardHead("lock", "Two-factor authentication", `<span class="pill">Off</span>`) + `
+    <p class="small mute">Protect sign-in with an authenticator app (Google Authenticator, Aegis, or similar) plus 8 single-use recovery codes.</p>
+    <div id="t2box"></div>
+    <div class="err" id="t2e"></div>
+    <div class="toolbar"><button id="t2start">Set up two-factor</button></div>`;
+  $("t2start").onclick = async () => {
+    try {
+      const d = await api("/api/totp/setup", { body: {} });
+      $("t2start").style.display = "none";
+      $("t2e").textContent = "";
+      $("t2box").innerHTML = `
+        <div class="qr">${qrImg(d.uri, "Two-factor QR code")}<div><b>Scan with your authenticator app</b><span>Or enter this secret manually:</span><code style="word-break:break-all">${esc(d.secret)}</code></div></div>
+        <label>6-digit confirmation code</label><input id="t2cf" autocomplete="one-time-code" inputmode="numeric" placeholder="123456">
+        <div class="toolbar"><button id="t2go">Verify and turn on</button></div>`;
+      const confirm = async () => {
+        try {
+          const res = await api("/api/totp/confirm", { body: { code: $("t2cf").value } });
+          state.me.totp_enabled = true;
+          state.me.recovery_codes_left = (res.recovery_codes || []).length;
+          toast("Two-factor authentication enabled");
+          renderTOTPCard(res.recovery_codes || []);
+        } catch (e) { $("t2e").textContent = e.message; }
+      };
+      $("t2go").onclick = confirm;
+      $("t2cf").onkeydown = e => { if (e.key === "Enter") confirm(); };
+      $("t2cf").focus();
+    } catch (e) { $("t2e").textContent = e.message; }
+  };
 }
 
 // Where the files live, and moving them somewhere else (another drive, for example).

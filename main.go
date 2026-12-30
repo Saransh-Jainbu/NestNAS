@@ -60,6 +60,7 @@ Commands:
   serve                 Start the NestNAS server
   setup                 Finish first-time setup from the terminal (headless/Docker)
   user reset-password   Reset a user's password
+  user disable-2fa      Turn off two-factor login for a user
   service install       Install NestNAS as a background service
   service uninstall     Remove the background service
   service status        Show the service status

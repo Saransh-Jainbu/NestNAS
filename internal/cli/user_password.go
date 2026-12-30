@@ -24,18 +24,25 @@ var (
 	errPasswordSave     = errors.New("Could not save the password. Check the settings folder permissions.")
 )
 
-// User runs `nestnas user reset-password`.
+// User runs `nestnas user <subcommand>`.
 func User(args []string) {
-	if len(args) == 0 || args[0] != "reset-password" {
-		fmt.Fprintln(os.Stderr, "Usage: nestnas user reset-password [--home DIR] <name>")
+	if len(args) == 0 {
+		printUserUsage()
+		os.Exit(2)
+	}
+	sub := args[0]
+	switch sub {
+	case "reset-password", "disable-2fa":
+	default:
+		printUserUsage()
 		os.Exit(2)
 	}
 
-	fs := flag.NewFlagSet("user reset-password", flag.ContinueOnError)
+	fs := flag.NewFlagSet("user "+sub, flag.ContinueOnError)
 	fs.SetOutput(io.Discard)
 	home := fs.String("home", app.DefaultHome(), "NestNAS settings folder")
 	if err := fs.Parse(args[1:]); err != nil || fs.NArg() != 1 {
-		fmt.Fprintln(os.Stderr, "Usage: nestnas user reset-password [--home DIR] <name>")
+		fmt.Fprintf(os.Stderr, "Usage: nestnas user %s [--home DIR] <name>\n", sub)
 		os.Exit(2)
 	}
 
@@ -51,7 +58,7 @@ func User(args []string) {
 	settingsLock, err := config.AcquireLock(*home)
 	if err != nil {
 		if errors.Is(err, config.ErrLocked) {
-			fmt.Fprintln(os.Stderr, "NestNAS is using these settings. Stop it before resetting the password.")
+			fmt.Fprintln(os.Stderr, "NestNAS is using these settings. Stop it before editing users.")
 		} else {
 			fmt.Fprintln(os.Stderr, "Could not lock NestNAS settings. Check the --home folder and permissions.")
 		}
@@ -75,6 +82,20 @@ func User(args []string) {
 		os.Exit(1)
 	}
 
+	if sub == "disable-2fa" {
+		wasEnabled, err := disableUserTOTP(st, name)
+		if err != nil {
+			fmt.Fprintln(os.Stderr, err)
+			os.Exit(1)
+		}
+		if !wasEnabled {
+			fmt.Printf("Two-factor authentication is already off for %s.\n", name)
+			return
+		}
+		fmt.Printf("Two-factor authentication turned off for %s.\n", name)
+		return
+	}
+
 	password, err := readPassword("New password: ")
 	if err != nil {
 		fmt.Fprintln(os.Stderr, "Password entry requires an interactive terminal.")
@@ -90,6 +111,27 @@ func User(args []string) {
 		os.Exit(1)
 	}
 	fmt.Println("Password updated. Sign in again with your new password.")
+}
+
+func printUserUsage() {
+	fmt.Fprintln(os.Stderr, "Usage: nestnas user <reset-password|disable-2fa> [--home DIR] <name>")
+}
+
+func disableUserTOTP(st *config.Store, name string) (bool, error) {
+	u, ok := st.User(name)
+	if !ok {
+		return false, errUserNotFound
+	}
+	if !u.TOTPEnabled {
+		return false, nil
+	}
+	if err := st.DisableTOTP(name); err != nil {
+		if errors.Is(err, config.ErrNotFound) {
+			return false, errUserNotFound
+		}
+		return false, errors.New("Could not save settings. Check the settings folder permissions.")
+	}
+	return true, nil
 }
 
 func setUserPassword(st *config.Store, name, password, confirm string) error {

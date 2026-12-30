@@ -259,6 +259,11 @@ func (s *Server) login(w http.ResponseWriter, r *http.Request) {
 		jerr(w, 401, "Wrong username or password")
 		return
 	}
+	if u.TOTPEnabled {
+		challenge := s.newTOTPChallenge(u.Name)
+		jsonOut(w, 200, map[string]interface{}{"totp_required": true, "challenge": challenge})
+		return
+	}
 	s.startSession(w, r, u, nil)
 }
 
@@ -275,7 +280,10 @@ func (s *Server) logout(w http.ResponseWriter, r *http.Request) {
 func (s *Server) me(w http.ResponseWriter, r *http.Request, u config.User) {
 	root, err := s.userRoot(u.Name)
 	if errors.Is(err, errNoStorage) { // drive unplugged: you can still sign in and see why nothing works
-		jsonOut(w, 200, map[string]interface{}{"name": u.Name, "admin": u.Admin, "quota": u.QuotaBytes, "used": 0, "storage_ok": false})
+		jsonOut(w, 200, map[string]interface{}{
+			"name": u.Name, "admin": u.Admin, "quota": u.QuotaBytes, "used": 0, "storage_ok": false,
+			"totp_enabled": u.TOTPEnabled, "recovery_codes_left": len(u.TOTPRecoveryHashes),
+		})
 		return
 	}
 	if err != nil {
@@ -284,6 +292,7 @@ func (s *Server) me(w http.ResponseWriter, r *http.Request, u config.User) {
 	}
 	jsonOut(w, 200, map[string]interface{}{
 		"name": u.Name, "admin": u.Admin, "quota": u.QuotaBytes, "used": s.usedBytes(u.Name, root, false),
+		"totp_enabled": u.TOTPEnabled, "recovery_codes_left": len(u.TOTPRecoveryHashes),
 	})
 }
 

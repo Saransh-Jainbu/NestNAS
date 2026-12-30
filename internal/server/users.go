@@ -12,17 +12,18 @@ import (
 // ---------- user accounts (admins only) ----------
 
 type userView struct {
-	Name  string `json:"name"`
-	Admin bool   `json:"admin"`
-	Quota int64  `json:"quota"`
-	Used  int64  `json:"used"`
+	Name        string `json:"name"`
+	Admin       bool   `json:"admin"`
+	Quota       int64  `json:"quota"`
+	Used        int64  `json:"used"`
+	TOTPEnabled bool   `json:"totp_enabled"`
 }
 
 func (s *Server) users(w http.ResponseWriter, r *http.Request, _ config.User) {
 	out := []userView{}
 	for _, u := range s.st.Users() {
 		root, _ := s.userRoot(u.Name)
-		out = append(out, userView{u.Name, u.Admin, u.QuotaBytes, s.usedBytes(u.Name, root, false)})
+		out = append(out, userView{u.Name, u.Admin, u.QuotaBytes, s.usedBytes(u.Name, root, false), u.TOTPEnabled})
 	}
 	jsonOut(w, 200, map[string]interface{}{"users": out})
 }

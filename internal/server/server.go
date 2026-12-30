@@ -41,9 +41,11 @@ type Server struct {
 	Port    int
 
 	shareMu      sync.RWMutex // keep grant resolution and filesystem changes in sync
-	mu           sync.Mutex
-	sessions     map[string]session
-	fails        map[string][]time.Time // ip -> recent failed logins
+	mu             sync.Mutex
+	sessions       map[string]session
+	totpPending    map[string]totpPendingEntry
+	totpChallenges map[string]totpChallengeEntry
+	fails          map[string][]time.Time // ip -> recent failed logins
 	checking     map[string]int         // ip -> password checks running now
 	checked      *sync.Cond             // one of them finished
 	quotas       sync.Map               // user -> *userQuota
@@ -87,7 +89,8 @@ type Server struct {
 
 func New(st *config.Store, version string, port int) *Server {
 	s := &Server{st: st, Version: version, Port: port,
-		sessions: map[string]session{}, fails: map[string][]time.Time{},
+		sessions: map[string]session{}, totpPending: map[string]totpPendingEntry{},
+		totpChallenges: map[string]totpChallengeEntry{}, fails: map[string][]time.Time{},
 		checking: map[string]int{}, usage: map[string]usageEntry{},
 		davKey: newDavKey(), davCache: map[string]davEntry{}, vault: vault.New(),
 		thumbs: newThumbCache(48 << 20), thumbSem: make(chan struct{}, 3)}
@@ -107,12 +110,16 @@ func New(st *config.Store, version string, port int) *Server {
 	m.HandleFunc("/api/status", s.status)
 	m.HandleFunc("/api/setup", s.setup)
 	m.HandleFunc("/api/login", s.login)
+	m.HandleFunc("/api/login/totp", s.loginTOTP)
 	m.HandleFunc("/api/setup/browse", s.browse)
 	m.HandleFunc("/api/setup/mkdir", s.browseMkdir)
 	m.HandleFunc("/api/logout", s.logout)
 
 	m.HandleFunc("/api/me", s.authed(s.me))
 	m.HandleFunc("/api/password", s.authed(s.changePassword))
+	m.HandleFunc("/api/totp/setup", s.authed(s.totpSetup))
+	m.HandleFunc("/api/totp/confirm", s.authed(s.totpConfirm))
+	m.HandleFunc("/api/totp/disable", s.authed(s.totpDisable))
 	m.HandleFunc("/api/list", s.authed(s.list))
 	m.HandleFunc("/api/folder-shares", s.authed(s.shareMutation(s.folderShares)))
 	m.HandleFunc("/api/folder-shares/revoke", s.authed(s.shareMutation(s.revokeFolderShare)))
