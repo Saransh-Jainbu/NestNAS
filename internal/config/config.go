@@ -21,9 +21,9 @@ const GB = int64(1) << 30
 var nameRe = regexp.MustCompile(`^[a-z0-9_-]{1,32}$`)
 
 type User struct {
-	Name       string `json:"name"`
-	Salt       string `json:"salt"`
-	Hash       string `json:"hash"` // "<iterations>$<hex>"; bare hex = auth.LegacyIterations
+	Name               string   `json:"name"`
+	Salt               string   `json:"salt"`
+	Hash               string   `json:"hash"` // "<iterations>$<hex>"; bare hex = auth.LegacyIterations
 	Admin              bool     `json:"admin"`
 	QuotaBytes         int64    `json:"quota_bytes"`
 	TOTPEnabled        bool     `json:"totp_enabled,omitempty"`

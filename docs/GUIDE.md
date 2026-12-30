@@ -371,7 +371,15 @@ Once stopped, reset the password:
 nestnas user reset-password --home "PATH" admin
 ```
 
-Replace `admin` with the account name and `"PATH"` with the settings folder used by NestNAS. If NestNAS uses its default settings folder, you can omit `--home "PATH"` and run `nestnas user reset-password admin`. The command verifies the settings exist, then takes a lock shared with the server so a reset cannot be overwritten by stale in-memory settings. It asks for the new password twice without displaying it. Passwords must be at least 8 characters. Start the service or desktop app again after the reset:
+Replace `admin` with the account name and `"PATH"` with the settings folder used by NestNAS. If NestNAS uses its default settings folder, you can omit `--home "PATH"` and run `nestnas user reset-password admin`. The command verifies the settings exist, then takes a lock shared with the server so a reset cannot be overwritten by stale in-memory settings. It asks for the new password twice without displaying it. Passwords must be at least 8 characters.
+
+If you are locked out of two-factor authentication, stop NestNAS the same way and turn it off from the terminal:
+
+```bash
+nestnas user disable-2fa --home "PATH" admin
+```
+
+Start the service or desktop app again after the change:
 
 ```bash
 # Linux (systemd user service)
@@ -398,6 +406,7 @@ schtasks /Run /TN NestNAS
 ## Security design
 
 - **Passwords:** PBKDF2-HMAC-SHA256 (600k iterations; hashes from older versions are upgraded at the next sign-in), per-user salt, constant-time compare, rate-limited logins.
+- **Two-factor authentication (optional):** RFC 6238 HMAC-SHA1 TOTP (`+-1` step clock-drift window, single-use replay protection, rate-limited code checks) plus 8 single-use SHA-256-hashed recovery codes and CLI `nestnas user disable-2fa` recovery.
 - **Sessions:** random 256-bit tokens in `HttpOnly; SameSite=Strict` cookies, and an origin check on every change.
 - **Files:** every path is resolved inside the user's own folder, including through symlinks.
 - **In transit:** TLS 1.3 only, with a private certificate authority name-constrained to private addresses, so even a leaked key can't impersonate a public website.
