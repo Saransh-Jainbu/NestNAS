@@ -139,7 +139,10 @@ func (s *Server) usedBytes(user string, root string, fresh bool) int64 {
 	if ok && !fresh && time.Since(e.at) < 15*time.Second {
 		return e.bytes
 	}
-	n := dirSize(root)
+	q := s.quotaOf(user)
+	q.mu.Lock()
+	n := s.storedBytes(q, root)
+	q.mu.Unlock()
 	s.mu.Lock()
 	s.usage[user] = usageEntry{n, time.Now()}
 	s.mu.Unlock()

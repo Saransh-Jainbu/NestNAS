@@ -164,7 +164,7 @@ A video in the viewer:
 
 ![A video in the viewer](../assets/screenshots/macos/video.png)
 
-**Large files.** A 1.1 GB file uploads in one go and is stored byte for byte.
+**Large files.** Files of 8 MB or more use resumable uploads in the Files and Backup tabs. NestNAS saves each 4 MB chunk in a private, hidden staging folder. If the connection drops, choose the same file again (or rerun Backup) in the same browser to continue from the last completed chunk; you do not need to restart from zero. Sessions expire after 24 hours of inactivity. A file appears in Files only after it has finished uploading. Smaller files and older clients continue to use the normal single-request upload API. Keep the Backup page open while transfers run; mobile browsers cannot upload in the background.
 
 ![A 1.1 GB file in the list](../assets/screenshots/macos/upload-large.png)
 

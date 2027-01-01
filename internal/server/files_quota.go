@@ -40,7 +40,10 @@ func (s *Server) trackTemp(path string) (done func()) {
 // unfinished uploads, plus what running copies have claimed. q.mu is held.
 func (s *Server) storedBytes(q *userQuota, root string) int64 {
 	total := q.reserved
-	_ = filepath.WalkDir(root, func(_ string, d fs.DirEntry, err error) error {
+	_ = filepath.WalkDir(root, func(p string, d fs.DirEntry, err error) error {
+		if err == nil && d.IsDir() && filepath.Dir(p) == root && internalName(d.Name()) && strings.EqualFold(strings.TrimRight(d.Name(), ". "), uploadsName) {
+			return filepath.SkipDir // count declared session reservations, not encrypted chunk bytes
+		}
 		if err != nil || !d.Type().IsRegular() {
 			return nil
 		}
@@ -52,6 +55,7 @@ func (s *Server) storedBytes(q *userQuota, root string) int64 {
 		}
 		return nil
 	})
+	total += stagedUsage(root)
 	return total
 }
 

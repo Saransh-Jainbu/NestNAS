@@ -56,6 +56,8 @@ func convSkip(rel string) bool {
 	part := strings.Split(filepath.ToSlash(rel), "/") // user, then the path in their folder
 	name := part[len(part)-1]
 	switch {
+	case len(part) >= 3 && strings.EqualFold(part[1], uploadsName) && (name == "meta.json" || strings.HasPrefix(name, ".meta-")):
+		return true // session metadata is JSON, not file content
 	case tempName.MatchString(name):
 		return true
 	case len(part) == 4 && part[1] == trashName, len(part) == 5 && part[1] == versionsName:
