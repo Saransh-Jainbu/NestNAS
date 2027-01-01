@@ -20,11 +20,12 @@ type totpPendingEntry struct {
 
 type totpChallengeEntry struct {
 	username string
+	salt     string
 	expires  time.Time
 	fails    int
 }
 
-func (s *Server) newTOTPChallenge(username string) string {
+func (s *Server) newTOTPChallenge(username, salt string) string {
 	tok := auth.Token(32)
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -36,6 +37,7 @@ func (s *Server) newTOTPChallenge(username string) string {
 	}
 	s.totpChallenges[tok] = totpChallengeEntry{
 		username: username,
+		salt:     salt,
 		expires:  now.Add(totpChallengeTTL),
 	}
 	return tok
@@ -70,6 +72,16 @@ func (s *Server) loginTOTP(w http.ResponseWriter, r *http.Request) {
 	}
 	s.mu.Unlock()
 
+	u, exists := s.st.User(entry.username)
+	if !exists || u.Salt != entry.salt {
+		s.mu.Lock()
+		delete(s.totpChallenges, d.Challenge)
+		s.mu.Unlock()
+		done(true)
+		jerr(w, 401, "Sign-in challenge expired. Enter your username and password again.")
+		return
+	}
+
 	ok, err := s.st.VerifyAndConsumeTOTP(entry.username, d.Code, time.Now())
 	done(!ok)
 	if err != nil {
@@ -95,8 +107,8 @@ func (s *Server) loginTOTP(w http.ResponseWriter, r *http.Request) {
 	delete(s.totpChallenges, d.Challenge)
 	s.mu.Unlock()
 
-	u, exists := s.st.User(entry.username)
-	if !exists {
+	u, exists = s.st.User(entry.username)
+	if !exists || u.Salt != entry.salt {
 		jerr(w, 401, "Account not found")
 		return
 	}
@@ -110,6 +122,23 @@ func (s *Server) totpSetup(w http.ResponseWriter, r *http.Request, u config.User
 	}
 	if u.TOTPEnabled {
 		jerr(w, 400, "Two-factor authentication is already on")
+		return
+	}
+	var d struct {
+		Password string `json:"password"`
+	}
+	if !readJSON(w, r, &d) {
+		return
+	}
+	done, allowed := s.beginAttempt(clientIP(r))
+	if !allowed {
+		jerr(w, 429, tooManyMsg)
+		return
+	}
+	_, passOK := s.st.Authenticate(u.Name, d.Password)
+	done(!passOK)
+	if !passOK {
+		jerr(w, 401, "Wrong password")
 		return
 	}
 	secret, err := auth.NewTOTPSecret()
@@ -131,7 +160,8 @@ func (s *Server) totpConfirm(w http.ResponseWriter, r *http.Request, u config.Us
 		return
 	}
 	var d struct {
-		Code string `json:"code"`
+		Password string `json:"password"`
+		Code     string `json:"code"`
 	}
 	if !readJSON(w, r, &d) {
 		return
@@ -143,6 +173,12 @@ func (s *Server) totpConfirm(w http.ResponseWriter, r *http.Request, u config.Us
 	done, allowed := s.beginAttempt(clientIP(r))
 	if !allowed {
 		jerr(w, 429, tooManyMsg)
+		return
+	}
+	_, passOK := s.st.Authenticate(u.Name, d.Password)
+	if !passOK {
+		done(true)
+		jerr(w, 401, "Wrong password")
 		return
 	}
 
@@ -179,6 +215,7 @@ func (s *Server) totpConfirm(w http.ResponseWriter, r *http.Request, u config.Us
 	s.mu.Lock()
 	delete(s.totpPending, u.Name)
 	s.mu.Unlock()
+	s.keepOnlySession(r, u)
 
 	jsonOut(w, 200, map[string]interface{}{"ok": true, "recovery_codes": codes})
 }

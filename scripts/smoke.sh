@@ -909,15 +909,15 @@ chk "monitor: the drive section has usage figures" "$($C $B/api/monitor | python
 chk "monitor: downloads still work after counting (range request)" "$($C -H 'Range: bytes=0-9' "$B/api/download?path=/speed.bin" | wc -c)" 10
 
 # --- optional two-factor authentication (TOTP) ---
-T2_SETUP=$($C -X POST -d '{}' $B/api/totp/setup)
+T2_SETUP=$($C -X POST -d '{"password":"password123"}' $B/api/totp/setup)
 T2_SECRET=$(echo "$T2_SETUP" | python3 -c "import sys,json;print(json.load(sys.stdin)['secret'])")
 T2_URI=$(echo "$T2_SETUP" | python3 -c "import sys,json;print(json.load(sys.stdin)['uri'])")
 chk "totp: setup returns secret and otpauth uri" "$([ -n "$T2_SECRET" ] && echo "$T2_URI" | grep -c '^otpauth://totp/')" 1
 chk "totp: qr endpoint renders otpauth uri" "$($C -G --data-urlencode "text=$T2_URI" $B/api/qr | grep -c '<svg')" 1
 T2_CODE(){ python3 -c "import base64,hashlib,hmac,struct,time;s='$1'.upper();k=base64.b32decode(s+'='*((-len(s))%8));c=int(time.time()//30)+(${2:-0});h=hmac.new(k,struct.pack('>Q',c),hashlib.sha1).digest();o=h[-1]&15;v=(struct.unpack('>I',h[o:o+4])[0]&0x7fffffff)%1000000;print(f'{v:06d}')"; }
 T2_C1=$(T2_CODE "$T2_SECRET" 0)
-chk "totp: confirm rejects invalid code" "$(code -b $J -X POST -d '{"code":"000000"}' $B/api/totp/confirm)" 401
-T2_CF=$($C -X POST -d "{\"code\":\"$T2_C1\"}" $B/api/totp/confirm)
+chk "totp: confirm rejects invalid code" "$(code -b $J -X POST -d '{"password":"password123","code":"000000"}' $B/api/totp/confirm)" 401
+T2_CF=$($C -X POST -d "{\"password\":\"password123\",\"code\":\"$T2_C1\"}" $B/api/totp/confirm)
 T2_REC=$(echo "$T2_CF" | python3 -c "import sys,json;r=json.load(sys.stdin)['recovery_codes'];print(r[0] if len(r)==8 else '')")
 chk "totp: confirm returns 8 recovery codes" "$([ -n "$T2_REC" ] && echo yes || echo no)" yes
 T2_CH=$(curl -s -c "$T/t2jar" -X POST -d '{"username":"admin","password":"password123"}' $B/api/login)

@@ -3046,7 +3046,7 @@ function renderTOTPCard(recoveryCodes) {
   if (state.me.totp_enabled) {
     const left = state.me.recovery_codes_left ?? 0;
     el.innerHTML = cardHead("lock", "Two-factor authentication", `<span class="pill ok">On</span>`) + `
-      <p class="small mute">Signing in asks for a 6-digit authenticator code after your password. ${left} recovery ${left === 1 ? "code" : "codes"} left.</p>
+      <p class="small mute">Web sign-ins ask for a 6-digit authenticator code after your password (WebDAV drive logins still use your password alone). ${left} recovery ${left === 1 ? "code" : "codes"} left.</p>
       <label>Current password</label><input id="t2pw" type="password" autocomplete="current-password">
       <label>Authenticator or recovery code</label><input id="t2cd" autocomplete="one-time-code" placeholder="123456 or XXXX-XXXX">
       <div class="err" id="t2e"></div>
@@ -3061,14 +3061,17 @@ function renderTOTPCard(recoveryCodes) {
     return;
   }
   el.innerHTML = cardHead("lock", "Two-factor authentication", `<span class="pill">Off</span>`) + `
-    <p class="small mute">Protect sign-in with an authenticator app (Google Authenticator, Aegis, or similar) plus 8 single-use recovery codes.</p>
+    <p class="small mute">Protect web sign-ins with an authenticator app (Google Authenticator, Aegis, or similar) plus 8 single-use recovery codes. WebDAV network drive access still uses your password alone.</p>
+    <div id="t2pwrap"><label>Current password</label><input id="t2spw" type="password" autocomplete="current-password"></div>
     <div id="t2box"></div>
     <div class="err" id="t2e"></div>
     <div class="toolbar"><button id="t2start">Set up two-factor</button></div>`;
-  $("t2start").onclick = async () => {
+  const startSetup = async () => {
     try {
-      const d = await api("/api/totp/setup", { body: {} });
+      const pw = $("t2spw").value;
+      const d = await api("/api/totp/setup", { body: { password: pw } });
       $("t2start").style.display = "none";
+      $("t2pwrap").style.display = "none";
       $("t2e").textContent = "";
       $("t2box").innerHTML = `
         <div class="qr">${qrImg(d.uri, "Two-factor QR code")}<div><b>Scan with your authenticator app</b><span>Or enter this secret manually:</span><code style="word-break:break-all">${esc(d.secret)}</code></div></div>
@@ -3076,7 +3079,7 @@ function renderTOTPCard(recoveryCodes) {
         <div class="toolbar"><button id="t2go">Verify and turn on</button></div>`;
       const confirm = async () => {
         try {
-          const res = await api("/api/totp/confirm", { body: { code: $("t2cf").value } });
+          const res = await api("/api/totp/confirm", { body: { password: pw, code: $("t2cf").value } });
           state.me.totp_enabled = true;
           state.me.recovery_codes_left = (res.recovery_codes || []).length;
           toast("Two-factor authentication enabled");
@@ -3088,6 +3091,8 @@ function renderTOTPCard(recoveryCodes) {
       $("t2cf").focus();
     } catch (e) { $("t2e").textContent = e.message; }
   };
+  $("t2start").onclick = startSetup;
+  $("t2spw").onkeydown = e => { if (e.key === "Enter") startSetup(); };
 }
 
 // Where the files live, and moving them somewhere else (another drive, for example).

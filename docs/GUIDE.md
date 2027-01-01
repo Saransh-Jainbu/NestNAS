@@ -406,7 +406,7 @@ schtasks /Run /TN NestNAS
 ## Security design
 
 - **Passwords:** PBKDF2-HMAC-SHA256 (600k iterations; hashes from older versions are upgraded at the next sign-in), per-user salt, constant-time compare, rate-limited logins.
-- **Two-factor authentication (optional):** RFC 6238 HMAC-SHA1 TOTP (`+-1` step clock-drift window, single-use replay protection, rate-limited code checks) plus 8 single-use SHA-256-hashed recovery codes and CLI `nestnas user disable-2fa` recovery.
+- **Two-factor authentication (optional):** RFC 6238 HMAC-SHA1 TOTP (`+-1` step clock-drift window, single-use replay protection, rate-limited code checks) plus 8 single-use SHA-256-hashed recovery codes and CLI `nestnas user disable-2fa` recovery. Applies to web sign-ins only; WebDAV network drive logins still accept your username and password alone.
 - **Sessions:** random 256-bit tokens in `HttpOnly; SameSite=Strict` cookies, and an origin check on every change.
 - **Files:** every path is resolved inside the user's own folder, including through symlinks.
 - **In transit:** TLS 1.3 only, with a private certificate authority name-constrained to private addresses, so even a leaked key can't impersonate a public website.

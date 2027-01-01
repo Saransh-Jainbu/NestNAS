@@ -17,8 +17,18 @@ func TestTOTPSetupLoginReplayRecoveryDisable(t *testing.T) {
 		t.Fatalf("initial login failed: %d", code)
 	}
 
-	// Setup generates pending secret + otpauth URI without enabling 2FA yet.
-	w := send(s, apiCall{method: "POST", url: "/api/totp/setup", cookie: cookie, body: `{}`})
+	// Keep a second session open to verify enabling 2FA signs out other sessions.
+	otherCookie, code := login(s, "password123", "")
+	if code != 200 || otherCookie == "" {
+		t.Fatalf("second initial login failed: %d", code)
+	}
+
+	// Setup rejects wrong password and succeeds with valid password without enabling 2FA yet.
+	w := send(s, apiCall{method: "POST", url: "/api/totp/setup", cookie: cookie, remote: "198.51.100.10:1234", body: `{"password":"wrong"}`})
+	if w.Code != 401 {
+		t.Fatalf("setup with wrong password = %d, want 401", w.Code)
+	}
+	w = send(s, apiCall{method: "POST", url: "/api/totp/setup", cookie: cookie, body: `{"password":"password123"}`})
 	if w.Code != 200 {
 		t.Fatalf("setup failed: %d %s", w.Code, w.Body.String())
 	}
@@ -39,20 +49,30 @@ func TestTOTPSetupLoginReplayRecoveryDisable(t *testing.T) {
 		t.Fatalf("QR render failed: %d", qrW.Code)
 	}
 
-	// Confirm rejects wrong code.
-	w = send(s, apiCall{method: "POST", url: "/api/totp/confirm", cookie: cookie, body: `{"code":"000000"}`})
+	// Confirm rejects wrong password or wrong code.
+	w = send(s, apiCall{method: "POST", url: "/api/totp/confirm", cookie: cookie, remote: "198.51.100.11:1234", body: `{"password":"wrong","code":"000000"}`})
+	if w.Code != 401 {
+		t.Fatalf("confirm with wrong password = %d, want 401", w.Code)
+	}
+	w = send(s, apiCall{method: "POST", url: "/api/totp/confirm", cookie: cookie, remote: "198.51.100.12:1234", body: `{"password":"password123","code":"000000"}`})
 	if w.Code != 401 {
 		t.Fatalf("confirm with wrong code = %d, want 401", w.Code)
 	}
 
-	// Confirm with valid code enables TOTP and returns 8 single-use recovery codes once.
+	// Confirm with valid password and code enables TOTP, signs out other sessions, and returns 8 single-use recovery codes once.
 	confirmCode, _, err := auth.TOTPCode(setupResp.Secret, time.Now().Add(-30*time.Second))
 	if err != nil {
 		t.Fatal(err)
 	}
-	w = send(s, apiCall{method: "POST", url: "/api/totp/confirm", cookie: cookie, body: `{"code":"` + confirmCode + `"}`})
+	w = send(s, apiCall{method: "POST", url: "/api/totp/confirm", cookie: cookie, body: `{"password":"password123","code":"` + confirmCode + `"}`})
 	if w.Code != 200 {
 		t.Fatalf("confirm failed: %d %s", w.Code, w.Body.String())
+	}
+	if meKeep := send(s, apiCall{method: "GET", url: "/api/me", cookie: cookie}); meKeep.Code != 200 {
+		t.Fatalf("current session after confirm = %d, want 200", meKeep.Code)
+	}
+	if meOther := send(s, apiCall{method: "GET", url: "/api/me", cookie: otherCookie}); meOther.Code != 401 {
+		t.Fatalf("other session after confirm = %d, want 401", meOther.Code)
 	}
 	var confirmResp struct {
 		OK            bool     `json:"ok"`
@@ -126,7 +146,7 @@ func TestTOTPSetupLoginReplayRecoveryDisable(t *testing.T) {
 	}
 
 	// Disabling 2FA requires valid password and code; bad password preserves remaining recovery codes.
-	w = send(s, apiCall{method: "POST", url: "/api/totp/disable", cookie: authedCookie, body: `{"password":"wrongpassword","code":"` + confirmResp.RecoveryCodes[1] + `"}`})
+	w = send(s, apiCall{method: "POST", url: "/api/totp/disable", cookie: authedCookie, remote: "198.51.100.13:1234", body: `{"password":"wrongpassword","code":"` + confirmResp.RecoveryCodes[1] + `"}`})
 	if w.Code != 401 {
 		t.Fatalf("disable with bad password = %d, want 401", w.Code)
 	}
@@ -179,5 +199,63 @@ func TestTOTPRateLimit(t *testing.T) {
 	})
 	if w.Code != 429 {
 		t.Fatalf("rate-limited attempt: code = %d, want 429", w.Code)
+	}
+}
+
+func TestTOTPExemptWhenLockedOrUnplugged(t *testing.T) {
+	for _, p := range []string{"/api/totp/setup", "/api/totp/confirm", "/api/totp/disable"} {
+		if !lockExempt(p) {
+			t.Errorf("lockExempt(%q) = false, want true", p)
+		}
+		if !storageExempt(p) {
+			t.Errorf("storageExempt(%q) = false, want true", p)
+		}
+	}
+}
+
+func TestTOTPChallengeInvalidatedByPasswordChange(t *testing.T) {
+	s := newTestServer(t, t.TempDir())
+	cookie, code := login(s, "password123", "")
+	if code != 200 || cookie == "" {
+		t.Fatalf("initial login failed: %d", code)
+	}
+	w := send(s, apiCall{method: "POST", url: "/api/totp/setup", cookie: cookie, body: `{"password":"password123"}`})
+	if w.Code != 200 {
+		t.Fatalf("setup failed: %d %s", w.Code, w.Body.String())
+	}
+	var setupResp struct {
+		Secret string `json:"secret"`
+	}
+	if err := json.Unmarshal(w.Body.Bytes(), &setupResp); err != nil {
+		t.Fatal(err)
+	}
+	confirmCode, _, err := auth.TOTPCode(setupResp.Secret, time.Now().Add(-30*time.Second))
+	if err != nil {
+		t.Fatal(err)
+	}
+	w = send(s, apiCall{method: "POST", url: "/api/totp/confirm", cookie: cookie, body: `{"password":"password123","code":"` + confirmCode + `"}`})
+	if w.Code != 200 {
+		t.Fatalf("confirm failed: %d %s", w.Code, w.Body.String())
+	}
+	var confirmResp struct {
+		RecoveryCodes []string `json:"recovery_codes"`
+	}
+	if err := json.Unmarshal(w.Body.Bytes(), &confirmResp); err != nil {
+		t.Fatal(err)
+	}
+
+	staleW := send(s, apiCall{method: "POST", url: "/api/login", body: `{"username":"admin","password":"password123"}`})
+	var staleChal struct {
+		Challenge string `json:"challenge"`
+	}
+	if err := json.Unmarshal(staleW.Body.Bytes(), &staleChal); err != nil {
+		t.Fatal(err)
+	}
+	if pwW := send(s, apiCall{method: "POST", url: "/api/password", cookie: cookie, body: `{"old":"password123","new":"newpassword123"}`}); pwW.Code != 200 {
+		t.Fatalf("password change failed: %d %s", pwW.Code, pwW.Body.String())
+	}
+	w = send(s, apiCall{method: "POST", url: "/api/login/totp", body: `{"challenge":"` + staleChal.Challenge + `","code":"` + confirmResp.RecoveryCodes[0] + `"}`})
+	if w.Code != 401 {
+		t.Fatalf("stale challenge accepted after password change: %d %s", w.Code, w.Body.String())
 	}
 }

@@ -260,7 +260,7 @@ func (s *Server) login(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if u.TOTPEnabled {
-		challenge := s.newTOTPChallenge(u.Name)
+		challenge := s.newTOTPChallenge(u.Name, u.Salt)
 		jsonOut(w, 200, map[string]interface{}{"totp_required": true, "challenge": challenge})
 		return
 	}
