@@ -1350,6 +1350,36 @@ const I18N = {
     "just now": "just now",
     "{0} min ago": "{0} min ago",
     "{0} h ago": "{0} h ago",
+    ", released {0}": ", released {0}",
+    "1 episode": "1 episode",
+    "1 photo": "1 photo",
+    "Converted, {0}p": "Converted, {0}p",
+    "Delete {0}?": "Delete {0}?",
+    "Episode {0}": "Episode {0}",
+    "Error {0}": "Error {0}",
+    "Move {0} to Trash": "Move {0} to Trash",
+    "QR code for {0}": "QR code for {0}",
+    "Removable drive: if you unplug it, your NAS pauses until it's back.": "Removable drive: if you unplug it, your NAS pauses until it's back.",
+    "Season {0}": "Season {0}",
+    "Share {0}": "Share {0}",
+    "TLS 1.3 on": "TLS 1.3 on",
+    "The face model is not downloaded yet.": "The face model is not downloaded yet.",
+    "The model is not downloaded yet.": "The model is not downloaded yet.",
+    "This browser can't play converted video. Use Download.": "This browser can't play converted video. Use Download.",
+    "Uploading {0}… {1}%": "Uploading {0}… {1}%",
+    "hidden": "hidden",
+    "network error": "network error",
+    "read-only": "read-only",
+    "removable": "removable",
+    "{0} episodes": "{0} episodes",
+    "{0} items": "{0} items",
+    "{0} photos": "{0} photos",
+    "{0} selected": "{0} selected",
+    "{0} watched": "{0} watched",
+    "{0}: network error": "{0}: network error",
+    "NestNAS recovery key": "NestNAS recovery key",
+    "Keep this private. It unlocks all your files.": "Keep this private. It unlocks all your files.",
+    "the Android app": "the Android app",
   },
 };
 const savedLang = () => { try { return localStorage.getItem("lang") || ""; } catch (e) { return ""; } };
@@ -1436,7 +1466,7 @@ async function api(path, opts = {}) {
   }
   if (r.status === 503 && state.me && /being moved/.test(j.error || "") && !state.moving) { state.moving = true; viewShell(); }
   else if (r.status === 503 && state.me && state.storageOk && !state.moving) { state.storageOk = false; viewShell(); } // drive unplugged: show the banner
-  if (!r.ok) throw new Error(j.error || ("Error " + r.status));
+  if (!r.ok) throw new Error(j.error || T("Error {0}", r.status));
   return j;
 }
 function toast(msg) { const t = document.createElement("div"); t.className = "toast"; t.textContent = msg; document.body.appendChild(t); setTimeout(() => t.remove(), 3500); }
@@ -1586,7 +1616,7 @@ function viewSetup() {
     // Say at once, not at the end, when this account can't save files on a drive.
     if (p.writable === undefined) api("/api/setup/browse?path=" + encodeURIComponent(p.base)).then(d => {
       p.writable = d.writable;
-      if (place === p && !d.writable) fail(1, T(T("NestNAS can't save files there. Choose another location.")));
+      if (place === p && !d.writable) fail(1, T("NestNAS can't save files there. Choose another location."));
     }).catch(() => {});
   };
   const drawPlaces = () => {
@@ -1620,7 +1650,7 @@ function viewSetup() {
   forms[1].onsubmit = e => {
     e.preventDefault();
     if (!place) return fail(1, T("Choose where files are kept."));
-    if (place.writable === false) return fail(1, "NestNAS can't save files there. Choose another location.");
+    if (place.writable === false) return fail(1, T("NestNAS can't save files there. Choose another location."));
     if (!(+$("q").value > 0)) return fail(1, T("Enter how many GB to use."), "q");
     if (+$("q").value * GB > place.free) return fail(1, T("That is more than the free space."), "q");
     show(2);
@@ -1663,7 +1693,7 @@ function viewRecovery(key) {
     <button id="go" class="fullbtn" disabled>${H("Continue")}</button>`);
   $("ok").onchange = () => { $("go").disabled = !$("ok").checked; };
   $("cp").onclick = async () => { try { await navigator.clipboard.writeText(key); toast(T("Copied")); } catch (e) { toast(T("Select the key and copy it")); } };
-  $("dl").onclick = () => { const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob(["NestNAS recovery key\n\n" + key + "\n\nKeep this private. It unlocks all your files.\n"], { type: "text/plain" })); a.download = "NestNAS-recovery-key.txt"; a.click(); };
+  $("dl").onclick = () => { const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([T("NestNAS recovery key") + "\n\n" + key + "\n\n" + T("Keep this private. It unlocks all your files.") + "\n"], { type: "text/plain" })); a.download = "NestNAS-recovery-key.txt"; a.click(); };
   $("pr").onclick = () => window.print();
   $("go").onclick = () => viewConnect(true);
 }
@@ -1727,7 +1757,7 @@ function pickFolder(start, onPick) {
       cur = d.path; parent = d.parent; home = d.home; info = d;
       q("pp").textContent = cur; q("perr").textContent = "";
       q("info").textContent = T("{0} free of {1} on this disk", fmt(d.free), fmt(d.total)) + (d.writable ? "" : " · " + T("cannot write here")) + (d.fs ? ` · ${d.fs}` : "")
-        + (d.note ? ` · ${d.note}` : "") + (d.removable ? " · Removable drive: if you unplug it, your NAS pauses until it's back." : "");
+        + (d.note ? ` · ${d.note}` : "") + (d.removable ? " · " + T("Removable drive: if you unplug it, your NAS pauses until it's back.") : "");
       const pl = [{ name: T("Home"), path: d.home, free: 0 }, ...(d.places || [])];
       q("places").innerHTML = pl.map((p, i) => `<button class="ghost" data-pl="${i}" style="padding:6px 12px;font-size:13px;min-height:0">${ico(i ? "drive" : "home")} ${esc(p.name)}${p.free ? " · " + T("{0} free", fmt(p.free)) : ""}${p.removable ? " · " + T("external") : ""}</button>`).join("");
       q("places").querySelectorAll("[data-pl]").forEach(b => b.onclick = () => load(pl[+b.dataset.pl].path));
@@ -1744,7 +1774,7 @@ function pickFolder(start, onPick) {
 }
 
 /* ---------------- connect a device ---------------- */
-const qrImg = (u, label) => `<img class="qrimg" src="/api/qr?text=${encodeURIComponent(u)}" alt="QR code for ${esc(label)}" width="176" height="176">`;
+const qrImg = (u, label) => `<img class="qrimg" src="/api/qr?text=${encodeURIComponent(u)}" alt="${H("QR code for {0}", esc(label))}" width="176" height="176">`;
 const APK = "https://github.com/Saransh-Jainbu/NestNAS/releases/latest/download/NestNAS-android.apk";
 const pairLink = (addr, t) => "nestnas://connect?u=" + addr + "&fp=" + t.fingerprint.replace(/:/g, "").toLowerCase();
 function wireCopy(root) {
@@ -1790,7 +1820,7 @@ async function viewConnect(first) {
     else if (kind === "android") here.innerHTML = `<div class="qrs">${step(1, T("Install the app"), `${net}<span>${H("Scan this with the camera to download the NestNAS app, then open the file to install it. Android asks you to allow it, because it isn't from the Play Store.")}</span>`, qrImg(APK, T("the Android app download")))}
       ${step(2, T("Pair it"), `<span>${H("Open the app, tap {0}Scan QR code{1} and scan this one. Then sign in.", `<i>`, `</i>`)}</span>`, qrImg(pairLink(addr, t), T("pairing the Android app")))}</div>`;
     else if (kind === "iphone") here.innerHTML = `<div class="qrs">${setup ? step(1, T("Trust this NAS"), `${net}<span>${H("Scan this with the camera, open it in {0}Safari{1} and follow the page. You do this once.", `<b>`, `</b>`)}</span>`, qrImg(setup, T("the certificate page"))) : ""}
-      ${step(setup ? 2 : 1, "Open NestNAS", `${setup ? "" : net}<span>${H("Scan this one and sign in. Then tap Share → {0}Add to Home Screen{1} to keep it like an app.", `<i>`, `</i>`)}</span>`, qrImg(addr, "NestNAS"))}</div>`;
+      ${step(setup ? 2 : 1, T("Open NestNAS"), `${setup ? "" : net}<span>${H("Scan this one and sign in. Then tap Share → {0}Add to Home Screen{1} to keep it like an app.", `<i>`, `</i>`)}</span>`, qrImg(addr, "NestNAS"))}</div>`;
     else here.innerHTML = `<div class="qrs one">${step(1, T("Open this address"), `<span>${H("In a browser on the other computer, on the same network:")}</span>${copyRow(addr)}`)}
       ${setup ? step(2, T("Remove the warning (once)"), `<span>${H("The browser warns that it doesn't know this NAS yet. To fix that for good, open this page there and install the certificate:")}</span>${copyRow(setup)}`) : ""}</div>`;
     wireCopy(here);
@@ -1808,7 +1838,7 @@ async function viewConnect(first) {
       const w = $("wait"), say = (cls, msg) => { if (w.className !== cls || w.lastChild.textContent !== msg) { w.className = cls; w.innerHTML = `${cls === "wait" ? "<i></i>" : ico("check")}<span>${esc(msg)}</span>`; } };
       if (now) { say("wait ok", T("{0} is connected.", name(now))); $("done").textContent = first ? T("Go to my files") : T("Back to my files"); $("done").classList.remove("ghost"); }
       else if (seen) say("wait ok", T("{0} found this computer. Sign in there to finish.", name(seen)));
-      else say("wait", "Waiting for a device…");
+      else say("wait", T("Waiting for a device…"));
     } catch (e) { if (!state.me && !here.isConnected) return; }
     timer = setTimeout(tick, 3000);
   };
@@ -1951,7 +1981,7 @@ async function shareFileDialog(full, name) {
   let users = [];
   try { users = (await api("/api/folder-shares")).users || []; } catch (e) { /* link sharing still works */ }
   const dialog = mk("dialog", "share-dialog fshare");
-  dialog.setAttribute("aria-label", `Share ${name}`);
+  dialog.setAttribute("aria-label", T("Share {0}", name));
   const spans = [["1", T("1 hour")], ["24", T("1 day")], ["168", T("7 days")], ["0", T("Never")]];
   dialog.innerHTML = `<h2>${H("Share")}</h2><p class="small mute fs-name">${ico(iconKind({ name }))}<span>${esc(name)}</span></p>
     ${users.length ? `<div class="seg" role="tablist"><button type="button" role="tab" class="on" data-t="link" aria-selected="true">${H("Get link")}</button><button type="button" role="tab" data-t="user" aria-selected="false">${H("Share with person")}</button></div>` : ""}
@@ -2003,7 +2033,7 @@ async function shareFileDialog(full, name) {
   $d(".fs-copy").onclick = async () => { const ok = await copy(); $d(".fs-ok span").textContent = ok ? T("Link copied") : T("Copy it from below"); if (!ok) $d(".fs-out details").open = true; };
   $d(".fs-send").onclick = async e => {
     const btn = e.currentTarget, who = $d("#fs-u").value; fail("user");
-    if (!who) return fail("user", new Error("Choose a person"));
+    if (!who) return fail("user", new Error(T("Choose a person")));
     btn.disabled = true;
     try {
       await api("/api/folder-shares", { body: { recipient: who, path: full, write: false } });
@@ -2044,7 +2074,7 @@ async function refreshBell() {
 async function openNotifications() {
   await refreshBell();
   const dialog = mk("dialog", "notif");
-  dialog.setAttribute("aria-label", "Notifications");
+  dialog.setAttribute("aria-label", T("Notifications"));
   dialog.innerHTML = `<div class="nhead"><h2>${H("Notifications")}</h2><button type="button" class="ib" aria-label="${H("Close")}">${ico("x")}</button></div><div class="nlist"></div>`;
   const list = dialog.querySelector(".nlist");
   const empty = () => {
@@ -2348,7 +2378,7 @@ async function tabFiles() {
     const n = state.sel.size;
     $("fcard").classList.toggle("selmode", n > 0);
     $("selbar").hidden = n === 0;
-    $("sc").textContent = n + " selected";
+    $("sc").textContent = T("{0} selected", n);
     $("sa").textContent = n === order.length ? T("Clear all") : T("Select all");
     els.forEach((el, k) => { const on = state.sel.has(k); el.classList.toggle("sel", on); const b = el.querySelector(".chk"); b.classList.toggle("on", on); b.setAttribute("aria-pressed", on); });
     heads.forEach(h => { const on = h.g.items.length > 0 && h.g.items.every(i => state.sel.has(key(i))); h.b.classList.toggle("on", on); });
@@ -2454,7 +2484,7 @@ async function tabFiles() {
 function moveDialog(paths) {
   if (!paths.length) return;
   let cur = "";
-  const ov = modal(`<div class="sheet-t">${H("Move {0} to…", paths.length === 1 ? "“" + esc(paths[0].split("/").pop()) + "”" : paths.length + " items")}</div>
+  const ov = modal(`<div class="sheet-t">${H("Move {0} to…", paths.length === 1 ? "“" + esc(paths[0].split("/").pop()) + "”" : H("{0} items", paths.length))}</div>
     <div class="crumbs" id="md-path" style="padding:6px 2px"></div>
     <div id="md-list" style="max-height:45vh;overflow:auto;margin:6px 0;border:1px solid var(--line);border-radius:10px"></div>
     <div class="err" id="md-err"></div>
@@ -2463,7 +2493,7 @@ function moveDialog(paths) {
   const inside = p => paths.some(x => p === x || p.startsWith(x + "/"));
   const load = guard(async p => {
     cur = p; const d = await api("/api/list?path=" + encodeURIComponent(p));
-    $("md-path").textContent = "Home" + (p || "");
+    $("md-path").textContent = T("Home") + (p || "");
     const dirs = d.items.filter(i => i.dir);
     $("md-list").innerHTML = (p ? `<div class="trow" data-up="1" style="cursor:pointer;border-top:0;padding:10px 12px"><div><b>${H(".. up")}</b></div></div>` : "") +
       (dirs.map(i => { const fp = p + "/" + i.name, no = inside(fp); return `<div class="trow" ${no ? "" : `data-d="${esc(i.name)}"`} style="padding:10px 12px;${no ? "opacity:.4" : "cursor:pointer"}"><div><b style="display:flex;gap:8px;align-items:center">${ico("folder")} ${esc(i.name)}</b></div></div>`; }).join("") || `<p class="small mute" style="padding:10px 12px">${H("No folders here. Create one, or move here.")}</p>`);
@@ -2601,14 +2631,14 @@ function uploadOne(file, folder, onprog) {
     x.open("PUT", "/api/upload?path=" + encodeURIComponent(folder) + "&name=" + encodeURIComponent(file.name));
     x.upload.onprogress = e => e.lengthComputable && onprog(e.loaded / e.total);
     x.onload = () => { if (x.status === 200) resolve(); else { let m = T("Upload failed"); try { m = JSON.parse(x.responseText).error; } catch (e) {} reject(new Error(file.name + ": " + m)); } };
-    x.onerror = () => reject(new Error(file.name + ": network error"));
+    x.onerror = () => reject(new Error(T("{0}: network error", file.name)));
     x.send(file);
   });
 }
 async function uploadAll(files) {
   const folder = state.path;
   for (const f of files) {
-    try { await uploadOne(f, folder, p => { const el = $("prog"); if (el) el.textContent = `Uploading ${f.name}… ${Math.round(p * 100)}%`; }); }
+    try { await uploadOne(f, folder, p => { const el = $("prog"); if (el) el.textContent = T("Uploading {0}… {1}%", f.name, Math.round(p * 100)); }); }
     catch (e) { toast(e.message); }
   }
   tabFiles();
@@ -2649,10 +2679,10 @@ async function tabMovies() {
   const check = it => `<button class="mcheck${it.watched ? " on" : ""}" data-w="${esc(it.path)}" aria-pressed="${!!it.watched}" aria-label="${H("Watched: {0}{1}", esc(it.title), it.show ? " " + epCode(it) : "")}" title="${it.watched ? H("Watched. Click to unmark") : H("Mark as watched")}">${ico("check")}</button>`;
   const card = (it, title, sub, wide) => `<div class="mitem${wide ? " mwide" : ""}"><button class="mcard" data-p="${esc(it.path)}">${art(it)}<b>${esc(title)}</b><span>${esc(sub)}</span></button>${check(it)}</div>`;
   const film = it => card(it, it.title, [it.year || "", fmt(it.size)].filter(Boolean).join(" · "));
-  const ep = it => card(it, it.name || `Episode ${it.episode}`, [epCode(it), fmt(it.size)].join(" · "), true);
+  const ep = it => card(it, it.name || T("Episode {0}", it.episode), [epCode(it), fmt(it.size)].join(" · "), true);
   const showCard = eps => {
     const seen = eps.filter(it => it.watched).length;
-    return `<div class="mitem"><button class="mcard" data-show="${esc(eps[0].show.toLowerCase())}">${art({ path: eps[0].path })}<b>${esc(eps[0].show)}</b><span>${eps.length} ${eps.length === 1 ? "episode" : "episodes"}${seen ? ` · ${seen} watched` : ""}</span></button></div>`;
+    return `<div class="mitem"><button class="mcard" data-show="${esc(eps[0].show.toLowerCase())}">${art({ path: eps[0].path })}<b>${esc(eps[0].show)}</b><span>${eps.length === 1 ? H("1 episode") : H("{0} episodes", eps.length)}${seen ? ` · ${H("{0} watched", seen)}` : ""}</span></button></div>`;
   };
   const byShow = items => {
     const shows = new Map();
@@ -2684,7 +2714,7 @@ async function tabMovies() {
     if (!q && movieShow && shows.has(movieShow)) {
       const eps = shows.get(movieShow);
       html = `<p><button class="ghost" id="mback">← ${H("All movies")}</button></p>`;
-      for (const n of [...new Set(eps.map(it => it.season))]) html += section(`${eps[0].show} · ${n ? "Season " + n : T("Specials")}`, eps.filter(it => it.season === n).map(ep), " meps");
+      for (const n of [...new Set(eps.map(it => it.season))]) html += section(`${eps[0].show} · ${n ? T("Season {0}", n) : T("Specials")}`, eps.filter(it => it.season === n).map(ep), " meps");
     } else {
       const match = it => !q || (it.title + " " + (it.year || "") + " " + (it.name || "") + " " + it.path).toLowerCase().includes(q);
       const films = d.items.filter(it => !it.show && match(it));
@@ -2692,7 +2722,7 @@ async function tabMovies() {
       const single = q ? d.items.filter(it => it.show && !it.show.toLowerCase().includes(q) && match(it)) : [];
       if (added) { films.sort((a, b) => b.added - a.added); found.sort((a, b) => newest(b) - newest(a)); }
       html = (q ? "" : section(T("Continue watching"), continuing())) + section(T("TV shows"), found.map(showCard)) +
-        section(T("Movies"), films.map(film)) + section(T("Episodes"), single.map(it => card(it, it.show, `${epCode(it)} · ${it.name || "Episode " + it.episode}`, true)), " meps");
+        section(T("Movies"), films.map(film)) + section(T("Episodes"), single.map(it => card(it, it.show, `${epCode(it)} · ${it.name || T("Episode {0}", it.episode)}`, true)), " meps");
     }
     list.innerHTML = html || message(H("Nothing found"), H("Try different words."), "");
     const back = list.querySelector("#mback");
@@ -2855,7 +2885,7 @@ function openPlayer(path, closed) {
   // Media Source: fetch the parts around the playback position and drop the ones far behind.
   function feed(el, query, at) {
     const type = `video/mp4; codecs="avc1.640033${info.audio.length ? ", mp4a.40.2" : ""}"`;
-    if (!window.MediaSource || !MediaSource.isTypeSupported(type)) { say("This browser can't play converted video. Use Download."); return () => {}; }
+    if (!window.MediaSource || !MediaSource.isTypeSupported(type)) { say(T("This browser can't play converted video. Use Download.")); return () => {}; }
     const SEG = 6, count = Math.max(1, Math.ceil((info.duration - .5) / SEG));
     const source = new MediaSource(), url = URL.createObjectURL(source);
     let buffer = null, busy = false, stopped = false, timer = null;
@@ -2953,7 +2983,7 @@ function openPlayer(path, closed) {
       const list = direct ? [["direct", T("Original")]] : [];
       if (convert) {
         list.push(["0", T("Converted, full size")]);
-        for (const h of [1080, 720, 480]) if (info.height > h) list.push([String(h), "Converted, " + h + "p"]);
+        for (const h of [1080, 720, 480]) if (info.height > h) list.push([String(h), T("Converted, {0}p", h)]);
       }
       q("pq").innerHTML = list.map(o => `<option value="${o[0]}">${o[1]}</option>`).join("");
       // Full size conversion of 4K is more than most home computers manage, so start at 1080p.
@@ -2993,9 +3023,9 @@ function deviceName() {
   let n = ""; try { n = localStorage.getItem("nn_device") || ""; } catch (e) {}
   if (n) return n;
   const ua = navigator.userAgent;
-  return /iPhone/.test(ua) ? "iPhone" : /iPad/.test(ua) ? "iPad" : /Android/.test(ua) ? "Android phone" : "My computer";
+  return /iPhone/.test(ua) ? "iPhone" : /iPad/.test(ua) ? "iPad" : /Android/.test(ua) ? T("Android phone") : T("My computer");
 }
-const cleanName = s => (s || "").replace(/[\\/\x00-\x1f]/g, " ").replace(/\s+/g, " ").trim().slice(0, 40) || "Device";
+const cleanName = s => (s || "").replace(/[\\/\x00-\x1f]/g, " ").replace(/\s+/g, " ").trim().slice(0, 40) || T("Device");
 const gbText = n => fmt(n);
 
 function backupPath(dev, f, fromFolder) {
@@ -3012,9 +3042,9 @@ function putBackup(file, path, onprog) {
     x.upload.onprogress = e => e.lengthComputable && onprog(e.loaded);
     x.onload = () => {
       let j = {}; try { j = JSON.parse(x.responseText); } catch (e) {}
-      if (x.status === 200) resolve(j); else { const err = new Error(j.error || ("Error " + x.status)); err.status = x.status; reject(err); }
+      if (x.status === 200) resolve(j); else { const err = new Error(j.error || T("Error {0}", x.status)); err.status = x.status; reject(err); }
     };
-    x.onerror = () => { const err = new Error("network error"); err.status = 0; reject(err); };
+    x.onerror = () => { const err = new Error(T("network error")); err.status = 0; reject(err); };
     x.send(file);
   });
 }
@@ -3222,12 +3252,12 @@ async function tabHealth() {
       ${spark(d.history, ["out", "in"], ["var(--accent)", "var(--orange)"], peak)}
     </div>
     <div class="card">${cardHead("drive", `${H("Storage {0}drive{1}", `<em>`, `</em>`)}`, `<span class="pill ${dr.connected ? "ok" : "bad"}">${dr.connected ? H("Connected") : H("Not connected")}</span>`)}
-      <div class="trow" style="border-top:0"><div><b>${esc(dr.model || dr.device || T("Storage drive"))}</b><span>${[dr.kind, dr.usb ? "USB" : "", dr.removable ? "removable" : "", dr.fs, dr.read_only ? "read-only" : ""].filter(Boolean).join(" · ") || esc(dr.path)}</span></div></div>
+      <div class="trow" style="border-top:0"><div><b>${esc(dr.model || dr.device || T("Storage drive"))}</b><span>${[dr.kind, dr.usb ? "USB" : "", dr.removable ? T("removable") : "", dr.fs, dr.read_only ? T("read-only") : ""].filter(Boolean).join(" · ") || esc(dr.path)}</span></div></div>
       <div class="trow"><div style="flex:1">${dr.total > 0 ? `<b>${fmt(dr.total - dr.free)} ${H("used of {0}", fmt(dr.total))}</b><span>${H("{0} free", fmt(dr.free))}</span>${gauge(usedPct, 80)}` : `<b>${H("Capacity not available")}</b>`}</div></div>
       <div class="trow"><div><b>${H("Temperature")}</b><span>${dr.temp_c != null ? "" : esc(dr.temp_note || T("Not reported"))}</span></div><b>${dr.temp_c != null ? dr.temp_c.toFixed(0) + " °C" : "—"}</b></div>
       <div class="trow"><div><b>${H("Drive activity")}</b><span>${dr.device ? H("Reading {0} · writing {1} · busy {2}%", rate(dr.read_bps), rate(dr.write_bps), dr.busy_pct.toFixed(0)) : H("Not available")}</span></div></div>
       ${dr.device ? spark(d.history, ["dr", "dw"], ["var(--accent)", "var(--orange)"], dpeak) : ""}
-      <div class="trow"><div><b>${H("Drive self-test (SMART)")}</b><span>${sm && sm.available ? (sm.passed === false ? H("The drive reports that it is failing.") : H("The drive reports that it is healthy.")) : esc(sm ? sm.reason : "Not available")}</span></div><b>${sm && sm.available ? (sm.passed === false ? H("Failing") : H("Passed")) : "—"}</b></div>
+      <div class="trow"><div><b>${H("Drive self-test (SMART)")}</b><span>${sm && sm.available ? (sm.passed === false ? H("The drive reports that it is failing.") : H("The drive reports that it is healthy.")) : esc(sm ? sm.reason : T("Not available"))}</span></div><b>${sm && sm.available ? (sm.passed === false ? H("Failing") : H("Passed")) : "—"}</b></div>
       ${sm && sm.available ? `<div class="trow"><div><b>${H("Details")}</b><span>${[sm.power_on_hours != null ? T("{0} hours powered on", sm.power_on_hours) : "", sm.reallocated != null ? T("{0} reallocated sectors", sm.reallocated) : "", sm.pending != null ? T("{0} pending sectors", sm.pending) : "", sm.percent_used != null ? T("{0}% of SSD life used", sm.percent_used) : "", sm.media_errors != null ? T("{0} media errors", sm.media_errors) : ""].filter(Boolean).join(" · ") || H("No details reported")}</span></div></div>` : ""}
     </div>
     <div class="card">${cardHead("user", `${H("This {0}computer{1}", `<em>`, `</em>`)}`)}
@@ -3274,7 +3304,7 @@ async function tabSearch() {
       const p = own && d.download.total ? Math.round(100 * d.download.done / d.download.total) : 0;
       html = `<div class="card">${cardHead("search", `${H("Smart {0}photo search{1}", `<em>`, `</em>`)}`, `<span class="pill ok">${d.download.running && own ? H("Downloading") : H("Waiting")}</span>`)}
         ${d.download.running && own ? `<p class="small">${H("Downloading the search model: {0} of {1} ({2}%).", mb(d.download.done), mb(d.download.total), p)}</p><div class="bar"><div style="width:${p}%"></div></div>`
-          : `<p class="small" style="color:var(--bad)">${esc(d.download.error || "The model is not downloaded yet.")}</p>${state.me.admin ? `<div class="toolbar"><button id="sretry">${H("Try again")}</button><button class="ghost" id="soff">${H("Turn off")}</button></div>` : ""}`}</div>`;
+          : `<p class="small" style="color:var(--bad)">${esc(d.download.error || T("The model is not downloaded yet."))}</p>${state.me.admin ? `<div class="toolbar"><button id="sretry">${H("Try again")}</button><button class="ghost" id="soff">${H("Turn off")}</button></div>` : ""}`}</div>`;
     } else {
       const ix = d.index, p = ix.total ? Math.round(100 * ix.done / ix.total) : 100;
       const status = ix.paused ? T("Paused ({0})", ix.paused === "locked" ? T("files are locked") : T("converting files")) : ix.running ? T("Getting to know your photos: {0} of {1}", ix.done, ix.total) : T("Ready · {0} photos searchable", ix.total);
@@ -3288,7 +3318,7 @@ async function tabSearch() {
       html += !f.enabled ? (state.me.admin ? `<div class="card">${cardHead("smile", `${H("Recognise {0}people{1}", `<em>`, `</em>`)}`, `<span class="pill bad">${H("Off")}</span>`)}
         <p class="small">${H("Finds faces in your photos and groups them by person, so you can name them and open every photo of someone. A small face model ({0}) is downloaded once; faces are analysed on this computer and the results stay in your own folder (encrypted if you use encryption).", mb(f.bytes))}</p>
         <div class="toolbar"><button id="fon">${H("Turn on face recognition")}</button></div></div>` : "")
-        : !f.ready ? `<div class="card">${cardHead("smile", `${H("Recognise {0}people{1}", `<em>`, `</em>`)}`, `<span class="pill ok">${d.download.running ? H("Downloading") : H("Waiting")}</span>`)}${fdl ? `<p class="small">${H("Downloading the face model: {0} of {1} ({2}%).", mb(d.download.done), mb(d.download.total), fp)}</p><div class="bar"><div style="width:${fp}%"></div></div>` : `<p class="small"${d.download.error && d.download.id === "faces" ? ` style="color:var(--bad)"` : ""}>${d.download.running ? H("Waiting for the other download to finish.") : esc(d.download.id === "faces" && d.download.error ? d.download.error : "The face model is not downloaded yet.")}</p>${state.me.admin && !d.download.running ? `<div class="toolbar"><button id="fretry">${H("Try again")}</button></div>` : ""}`}${state.me.admin ? `<div class="toolbar"><button class="ghost" id="foff">${H("Turn off")}</button></div>` : ""}</div>`
+        : !f.ready ? `<div class="card">${cardHead("smile", `${H("Recognise {0}people{1}", `<em>`, `</em>`)}`, `<span class="pill ok">${d.download.running ? H("Downloading") : H("Waiting")}</span>`)}${fdl ? `<p class="small">${H("Downloading the face model: {0} of {1} ({2}%).", mb(d.download.done), mb(d.download.total), fp)}</p><div class="bar"><div style="width:${fp}%"></div></div>` : `<p class="small"${d.download.error && d.download.id === "faces" ? ` style="color:var(--bad)"` : ""}>${d.download.running ? H("Waiting for the other download to finish.") : esc(d.download.id === "faces" && d.download.error ? d.download.error : T("The face model is not downloaded yet."))}</p>${state.me.admin && !d.download.running ? `<div class="toolbar"><button id="fretry">${H("Try again")}</button></div>` : ""}`}${state.me.admin ? `<div class="toolbar"><button class="ghost" id="foff">${H("Turn off")}</button></div>` : ""}</div>`
         : `<div class="card">${cardHead("smile", `${H("Recognise {0}people{1}", `<em>`, `</em>`)}`, `<span class="pill ok">${H("On")}</span>`)}<p class="small">${d.index.running ? H("Looking at your photos: {0} of {1}. ", d.index.done, d.index.total) : ""}${H("Open the People tab to name the people it found.")}</p><div class="toolbar"><button class="ghost" id="fgo">${ico("smile")} ${H("Open People")}</button>${state.me.admin ? `<button class="ghost" id="foff">${H("Turn off")}</button>` : ""}</div></div>`;
     }
     el.innerHTML = html;
@@ -3348,10 +3378,10 @@ async function personView(id) {
   let d, all;
   try { d = await api("/api/people/photos?id=" + encodeURIComponent(id)); all = await api("/api/people?hidden=1"); } catch (e) { state.person = null; return tabPeople(); }
   const photos = d.photos.map(p => ({ name: p.name, path: p.path, kind: "image" }));
-  m.innerHTML = head("03", H("Photos"), "", d.name || H("Unnamed person"), `${d.photos.length} photo${d.photos.length === 1 ? "" : "s"}${d.hidden ? " · hidden" : ""}`) + `
+  m.innerHTML = head("03", H("Photos"), "", d.name || H("Unnamed person"), (d.photos.length === 1 ? H("1 photo") : H("{0} photos", d.photos.length)) + (d.hidden ? " · " + H("hidden") : "")) + `
     <div class="toolbar" style="margin:0 0 14px"><button class="ghost" id="pb">${ico("chev").replace("<svg ", '<svg style="transform:scaleX(-1)" ')} ${H("All people")}</button><span style="flex:1"></span>
       <button class="ghost" id="pn">${ico("edit")} ${d.name ? H("Rename") : H("Add a name")}</button><button class="ghost" id="pm">${H("Merge into…")}</button><button class="ghost" id="ph2">${d.hidden ? H("Show") : H("Hide")}</button></div>
-    <div class="gal">${d.photos.map((p, i) => `<div class="gcard" data-i="${i}"><div class="gimg"><img loading="lazy" alt="" src="/api/thumb?path=${encodeURIComponent(p.path)}&w=320"><button class="ib" data-x="${i}" title="${H("This is not {0}", esc(d.name || "this person"))}" aria-label="${H("Not this person")}" style="position:absolute;top:8px;right:8px;z-index:2;background:rgba(5,8,12,.7);width:34px;height:34px">${ico("x")}</button></div><div class="gname">${esc(p.name)}</div></div>`).join("")}</div>`;
+    <div class="gal">${d.photos.map((p, i) => `<div class="gcard" data-i="${i}"><div class="gimg"><img loading="lazy" alt="" src="/api/thumb?path=${encodeURIComponent(p.path)}&w=320"><button class="ib" data-x="${i}" title="${H("This is not {0}", esc(d.name || T("this person")))}" aria-label="${H("Not this person")}" style="position:absolute;top:8px;right:8px;z-index:2;background:rgba(5,8,12,.7);width:34px;height:34px">${ico("x")}</button></div><div class="gname">${esc(p.name)}</div></div>`).join("")}</div>`;
   $("pb").onclick = () => { state.person = null; tabPeople(); };
   const edit = op => guard(async (extra) => { const r = await api("/api/people/edit", { body: Object.assign({ op, id }, extra) }); return r; });
   $("pn").onclick = guard(async () => {
@@ -3421,7 +3451,7 @@ async function tabDuplicates() {
             <span class="duplicate-path">${esc(f.path)}<br><small>${esc(new Date(f.modified * 1000).toLocaleString())}</small></span>
             <button class="ghost">${H("Move to Trash")}</button>`;
           const move = row.querySelector("button");
-          move.setAttribute("aria-label", `Move ${f.path} to Trash`);
+          move.setAttribute("aria-label", T("Move {0} to Trash", f.path));
           move.onclick = guard(async () => {
             if (!confirm(T("Move \"{0}\" to Trash? An identical copy will be kept. You can restore this file from Trash.", f.path))) return;
             results.querySelectorAll("button").forEach(b => b.disabled = true);
@@ -3484,7 +3514,7 @@ async function tabNetwork() {
     return `<div class="trow"><div><b>${esc(what)} ${tags}</b><span class="mono small">${sub}</span>${use}</div></div>`;
   };
   m.innerHTML = head("", "", H("Network"), "", H("The network this NAS is connected to, and the other devices on it.")) + `
-  <div class="card">${cardHead("wifi", H("Connected to"), mn ? `<span class="pill ok">${esc(kind[mn.kind] || "Network")}</span>` : `<span class="pill bad">${H("Not connected")}</span>`)}
+  <div class="card">${cardHead("wifi", H("Connected to"), mn ? `<span class="pill ok">${esc(kind[mn.kind] || T("Network"))}</span>` : `<span class="pill bad">${H("Not connected")}</span>`)}
     ${mn ? `<div class="kv small">
       ${mn.kind === "wifi" ? `<b>${H("Wi-Fi network")}</b><span>${d.wifi ? esc(d.wifi) : `<span class="mute">${H("Name not available")}</span>`}</span>` : ""}
       <b>${H("This NAS")}</b><span><code>${esc(mn.ip)}</code>${d.hostname ? ` · ${esc(d.hostname)}` : ""}</span>
@@ -3514,7 +3544,7 @@ async function tabConnect() {
     <div class="qrs">
       ${setupUrl ? `<div class="qr">${qrImg(setupUrl, T("the setup page"))}<div><b>${H("1. Set up the phone")}</b><span>${H("Once per phone. Installs NestNAS's certificate so the connection is trusted. On iPhone, open it in Safari.")}</span><code>${esc(setupUrl)}</code></div></div>` : ""}
       <div class="qr">${qrImg(addr, "NestNAS")}<div><b>${setupUrl ? "2. " : ""}${H("Open NestNAS")}</b><span>${tr.on ? H("Nothing to install: the address has a trusted certificate.") + " " : ""}${H("Sign in, then use Share → {0}Add to Home Screen{1} to keep it like an app.", `<i>`, `</i>`)}</span><code>${esc(addr)}</code></div></div>
-      ${t.enabled && t.fingerprint ? `<div class="qr wide">${qrImg(pairLink(addr, t), "the Android app")}<div><b>${H("Android app")}</b><span>${H("Instead of the browser: install the {0}NestNAS app{1}, open it and tap {2}Scan QR code{3}. Nothing else to set up.", `<a href="${APK}">`, `</a>`, `<i>`, `</i>`)}</span></div></div>` : ""}
+      ${t.enabled && t.fingerprint ? `<div class="qr wide">${qrImg(pairLink(addr, t), T("the Android app"))}<div><b>${H("Android app")}</b><span>${H("Instead of the browser: install the {0}NestNAS app{1}, open it and tap {2}Scan QR code{3}. Nothing else to set up.", `<a href="${APK}">`, `</a>`, `<i>`, `</i>`)}</span></div></div>` : ""}
     </div></div>` : "";
   const trPill = tr.busy ? `<span class="pill">${H("Working")}</span>` : tr.on ? `<span class="pill ok">${H("On")}</span>` : tr.name ? `<span class="pill bad">${H("Not ready")}</span>` : `<span class="pill">${H("Off")}</span>`;
   const trCard = tr.available ? `<div class="card" id="trCard">${cardHead("check", H("Open without warnings"), trPill)}
@@ -3536,7 +3566,7 @@ async function tabConnect() {
   <div class="card">${cardHead("wifi", H("Addresses"))}<p class="mute small">${H("Open one of these on a phone or computer connected to the same network. A new device needs the certificate once (below).")}</p>
     ${s.urls.map(u => `<div class="trow" style="border-top:0;padding:6px 0"><code>${esc(u)}</code><button class="ghost" data-copy="${esc(u)}">${ico("copy")} ${H("Copy")}</button></div>`).join("") || `<div class='mute'>${H("No network detected. Connect this computer to Wi-Fi or Ethernet.")}</div>`}
     ${t.enabled && s.urls.length ? `<details ${s.firewall ? "open" : ""}><summary class="small">${H("Can't connect from another device?")}</summary>${connectHelp(s)}</details>` : ""}</div>
-  <div class="card">${cardHead("shield", H("Add a phone or computer"), `<span class="pill ${t.enabled ? "ok" : "bad"}">${t.enabled ? "TLS 1.3 on" : H("Off")}</span>`)}
+  <div class="card">${cardHead("shield", H("Add a phone or computer"), `<span class="pill ${t.enabled ? "ok" : "bad"}">${t.enabled ? H("TLS 1.3 on") : H("Off")}</span>`)}
     <p class="small">${H("Everything between your other devices and this computer is encrypted (TLS 1.3, ECDSA P-256). Plain HTTP only works on this computer itself, where it never touches the network.")}</p>
     ${t.enabled ? `    ${t.setup_urls && t.setup_urls.length ? `<p class="small">${H("{0}Recommended:{1} on the new phone or computer, open this in its browser (on your own Wi-Fi) and follow the page: {2}{3}{4}", `<b>`, `</b>`, `<code>`, esc(t.setup_urls[0]), `</code>`)}<br><span class="mute">${H("It only offers the public certificate; nothing else on your NAS is reachable there.")}</span></p>` : ""}
     <p class="small">${H("{0}One-time step per device:{1} install NestNAS's certificate so the device trusts it. It is limited to private network addresses, so it can never be used to impersonate a public website.", `<b>`, `</b>`)}</p>
@@ -3665,7 +3695,7 @@ async function tabUsers() {
   <div class="err" id="e"></div><button id="add">${ico("plus")} ${H("Add person")}</button></div>`;
   m.querySelectorAll("[data-q]").forEach(i => i.onchange = guard(async () => { await api("/api/users/quota", { body: { name: i.dataset.q, quota_gb: +i.value } }); toast(T("Saved")); }));
   m.querySelectorAll("[data-d]").forEach(b => b.onclick = guard(async () => {
-    if (!confirm(`Delete ${b.dataset.d}?`)) return;
+    if (!confirm(T("Delete {0}?", b.dataset.d))) return;
     const wipe = confirm(T("Also permanently delete their files?\nOK = delete files too, Cancel = keep files on disk."));
     await api("/api/users/delete", { body: { name: b.dataset.d, delete_data: wipe } }); tabUsers();
   }));
@@ -3693,7 +3723,7 @@ function showUpdate(u) {
   if (!u.newer) { r.innerHTML = /development/.test(u.reason || "") ? `<p class="small">${H("The newest release is {0}{1}{2}. {3}", `<b>`, esc(u.latest), `</b>`, esc(u.reason))}</p><div class="toolbar"><a href="${esc(u.url)}" target="_blank" rel="noopener noreferrer"><button class="ghost">${ico("link")} ${H("View {0} on GitHub", esc(u.latest))}</button></a></div>` : `<p class="small" style="color:var(--ok)">${ico("check")} ${H("You have the newest version ({0}).", esc(u.current))}</p>`; return; }
   const notes = (u.notes || "").trim();
   const warn = u.encrypted && !u.auto_unlock ? `<p class="small" style="color:var(--warn,#e0b050)">${H("After the restart your files are locked until you enter the encryption passphrase again.")}</p>` : "";
-  r.innerHTML = `<div class="card" style="margin:12px 0 0;background:var(--tint)"><b>${H("NestNAS {0} is available", esc(u.latest))}</b> <span class="mute small">${H("(you have {0}{1})", esc(u.current), u.published ? ", released " + fmtWhen(u.published) : "")}</span>
+  r.innerHTML = `<div class="card" style="margin:12px 0 0;background:var(--tint)"><b>${H("NestNAS {0} is available", esc(u.latest))}</b> <span class="mute small">${H("(you have {0}{1})", esc(u.current), u.published ? H(", released {0}", fmtWhen(u.published)) : "")}</span>
     ${notes ? `<details style="margin-top:8px"><summary class="small">${H("What's new")}</summary><div class="small" style="white-space:pre-wrap;max-height:240px;overflow:auto;margin-top:6px">${esc(notes.slice(0, 4000))}</div></details>` : ""}
     ${u.can_install ? `<p class="small">${H("Installing downloads the new version for this computer, checks it against the release's checksums, and restarts NestNAS (about a minute). Everyone will need to sign in again.")}</p>${warn}<div class="toolbar"><button id="upi">${ico("download")} ${H("Install {0} and restart", esc(u.latest))}</button><a href="${esc(u.url)}" target="_blank" rel="noopener noreferrer"><button class="ghost">${ico("link")} ${H("View on GitHub")}</button></a></div>`
       : `<p class="small">${esc(u.reason || "")}</p><div class="toolbar"><a href="${esc(u.url)}" target="_blank" rel="noopener noreferrer"><button>${ico("download")} ${H("Download from GitHub")}</button></a></div>`}</div>`;
