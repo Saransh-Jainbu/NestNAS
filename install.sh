@@ -51,7 +51,13 @@ chmod +x "$DEST.new"
 mv "$DEST.new" "$DEST"
 say "Installed to $DEST"
 
-case ":$PATH:" in *":$BIN_DIR:"*) ;; *) say "Tip: add $BIN_DIR to your PATH:  echo 'export PATH=\"$BIN_DIR:\$PATH\"' >> ~/.profile" ;; esac
+# zsh (the macOS default) never reads ~/.profile, and bash skips it when ~/.bash_profile exists.
+case "${SHELL:-}" in
+  */zsh) profile="${ZDOTDIR:-$HOME}/.zshrc" ;;
+  */bash) if [ -f "$HOME/.bash_profile" ]; then profile="$HOME/.bash_profile"; else profile="$HOME/.profile"; fi ;;
+  *) profile="$HOME/.profile" ;;
+esac
+case ":$PATH:" in *":$BIN_DIR:"*) ;; *) say "Tip: add $BIN_DIR to your PATH:  echo 'export PATH=\"$BIN_DIR:\$PATH\"' >> \"$profile\"" ;; esac
 
 if [ "${NESTNAS_NO_SERVICE:-}" = 1 ]; then
   say "Skipped autostart. Start NestNAS any time with: $DEST"
