@@ -64,6 +64,7 @@ public class MainActivity extends Activity {
 
     @Override
     protected void onCreate(Bundle state) {
+        setTheme(R.style.NestTheme);
         super.onCreate(state);
         prefs = getSharedPreferences("nas", MODE_PRIVATE);
         base = prefs.getString("base", null);

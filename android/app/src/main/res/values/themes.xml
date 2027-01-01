@@ -1,9 +1,14 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <style name="NestTheme" parent="android:Theme.Material.NoActionBar">
-        <item name="android:windowBackground">@android:color/black</item>
-        <item name="android:statusBarColor">#05080c</item>
-        <item name="android:navigationBarColor">#05080c</item>
-        <item name="android:colorAccent">#6dc8ff</item>
+        <item name="android:windowBackground">@color/app_bg</item>
+        <item name="android:statusBarColor">@color/app_bg</item>
+        <item name="android:navigationBarColor">@color/app_bg</item>
+        <item name="android:colorAccent">@color/accent</item>
+    </style>
+
+    <!-- Fallback splash screen for Android 10–11 (API 29–30). -->
+    <style name="NestTheme.Launch" parent="NestTheme">
+        <item name="android:windowBackground">@drawable/splash_background</item>
     </style>
 </resources>
