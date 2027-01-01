@@ -163,4 +163,45 @@ public class TrustTest {
         assertFalse(Trust.leafOK(leaf, null, "nas.test"));
         assertFalse(Trust.leafOK(leaf, ca, null));
     }
+
+    @Test
+    public void leafOKRejectsNonCaIssuer() throws Exception {
+        X509Certificate leaf = cert("leaf.pem");
+
+        assertFalse(Trust.leafOK(leaf, leaf, "nas.test"));
+    }
+
+    @Test
+    public void leafOKEnforcesNameConstraints() throws Exception {
+        X509Certificate ca = cert("constrained-ca.pem");
+        X509Certificate ok = cert("constrained-ok.pem");
+        X509Certificate bad = cert("constrained-bad.pem");
+
+        assertTrue(Trust.leafOK(ok, ca, "nas.local"));
+        assertTrue(Trust.leafOK(ok, ca, "192.168.1.5"));
+        assertFalse(Trust.leafOK(bad, ca, "evil.example"));
+    }
+
+    @Test
+    public void leafOKRejectsNonDnsOrIpSanTypes() throws Exception {
+        X509Certificate ca = cert("constrained-ca.pem");
+        X509Certificate emailSan = cert("email-san.pem");
+
+        assertFalse(Trust.leafOK(emailSan, ca, "nas.local"));
+    }
+
+    // ---------- hostMatches ----------
+
+    @Test
+    public void hostMatchesRequiresHttpsAndMatchingHost() {
+        assertTrue(Trust.hostMatches("https://192.168.1.5:8443/api/files", "https://192.168.1.5:8443"));
+        assertTrue(Trust.hostMatches("https://NAS.LOCAL:8443/", "https://nas.local:8443"));
+        assertTrue(Trust.hostMatches("https://[::1]:8443/", "https://[::1]:8443"));
+        assertFalse(Trust.hostMatches("http://192.168.1.5:8443/", "https://192.168.1.5:8443"));
+        assertFalse(Trust.hostMatches("https://192.168.1.9:8443/", "https://192.168.1.5:8443"));
+        assertFalse(Trust.hostMatches("https://evil.example/", "https://192.168.1.5:8443"));
+        assertFalse(Trust.hostMatches(null, "https://192.168.1.5:8443"));
+        assertFalse(Trust.hostMatches("https://192.168.1.5:8443/", null));
+        assertFalse(Trust.hostMatches("not a url", "https://192.168.1.5:8443"));
+    }
 }

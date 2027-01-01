@@ -268,10 +268,11 @@ public class MainActivity extends Activity {
         web.setWebViewClient(new WebViewClient() {
             @Override
             public void onReceivedSslError(WebView v, SslErrorHandler h, SslError error) {
-                // Accept only a certificate issued by this NAS's own authority, for this address.
+                // Accept only a certificate issued by this NAS's own authority, for the paired host.
                 X509Certificate leaf = error.getCertificate() != null ? error.getCertificate().getX509Certificate() : null;
-                String host = Uri.parse(error.getUrl()).getHost();
-                if (Trust.leafOK(leaf, ca, host)) {
+                String errUrl = error.getUrl();
+                String host = errUrl != null ? Uri.parse(errUrl).getHost() : null;
+                if (Trust.hostMatches(errUrl, base) && Trust.leafOK(leaf, ca, host)) {
                     h.proceed();
                 } else {
                     h.cancel();
@@ -329,7 +330,7 @@ public class MainActivity extends Activity {
             }
         });
 
-        web.setDownloadListener((url, ua, disposition, mime, length) -> Downloader.start(this, url, disposition, mime, ca));
+        web.setDownloadListener((url, ua, disposition, mime, length) -> Downloader.start(this, base, url, disposition, mime, ca));
         setContentView(web);
         web.loadUrl(base + "/");
     }

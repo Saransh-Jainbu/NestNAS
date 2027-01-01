@@ -21,7 +21,7 @@ import javax.net.ssl.HttpsURLConnection;
 final class Downloader {
     private Downloader() {}
 
-    static void start(Activity a, String url, String disposition, String mime, X509Certificate ca) {
+    static void start(Activity a, String base, String url, String disposition, String mime, X509Certificate ca) {
         if (url.startsWith("blob:") || url.startsWith("data:")) {
             Toast.makeText(a, R.string.save_from_computer, Toast.LENGTH_LONG).show();
             return;
@@ -31,10 +31,18 @@ final class Downloader {
             String msg;
             HttpURLConnection c = null;
             try {
+                boolean sameNas = Trust.hostMatches(url, base);
                 c = (HttpURLConnection) new URL(url).openConnection();
-                if (c instanceof HttpsURLConnection) ((HttpsURLConnection) c).setSSLSocketFactory(Trust.factory(ca));
-                String cookie = CookieManager.getInstance().getCookie(url);
-                if (cookie != null) c.setRequestProperty("Cookie", cookie);
+                // Do not follow redirects automatically: doing so could forward the session
+                // cookie or pinned-CA socket factory to another host.
+                c.setInstanceFollowRedirects(false);
+                if (sameNas) {
+                    if (c instanceof HttpsURLConnection) {
+                        ((HttpsURLConnection) c).setSSLSocketFactory(Trust.factory(ca));
+                    }
+                    String cookie = CookieManager.getInstance().getCookie(url);
+                    if (cookie != null) c.setRequestProperty("Cookie", cookie);
+                }
                 c.setConnectTimeout(15000);
                 c.setReadTimeout(60000);
                 if (c.getResponseCode() != 200) throw new Exception(a.getString(R.string.nas_answered, c.getResponseCode()));
@@ -44,7 +52,7 @@ final class Downloader {
                 ContentResolver r = a.getContentResolver();
                 ContentValues v = new ContentValues();
                 v.put(MediaStore.Downloads.DISPLAY_NAME, name);
-                if (type != null) v.put(MediaStore.Downloads.MIME_TYPE, type.split(";")[0]);
+                if (type != null) v.put(MediaStore.Downloads.MIME_TYPE, type.split(";")[0].trim());
                 v.put(MediaStore.Downloads.IS_PENDING, 1);
                 Uri item = r.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, v);
                 if (item == null) throw new Exception(a.getString(R.string.no_space_in_downloads));
