@@ -103,7 +103,9 @@ func (s *Server) updateInstall(w http.ResponseWriter, r *http.Request, u config.
 		jerr(w, 400, "This copy of NestNAS can't update itself. Download the new version from GitHub.")
 		return
 	}
-	ctx, cancel := context.WithTimeout(r.Context(), 5*time.Minute)
+	// No short fixed limit here: a slow connection can legitimately take many minutes, and
+	// update.Install stops a download that has actually stalled.
+	ctx, cancel := context.WithTimeout(r.Context(), update.MaxDownloadTime)
 	defer cancel()
 	rel, err := update.Latest(ctx)
 	if err != nil {
