@@ -16,7 +16,7 @@ centered into assets/brand/logo.png. Writes:
 """
 import base64, io, os, sys
 import numpy as np
-from PIL import Image, ImageDraw, ImageFilter
+from PIL import Image, ImageDraw
 
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")
 P = lambda rel: os.path.join(ROOT, rel)
