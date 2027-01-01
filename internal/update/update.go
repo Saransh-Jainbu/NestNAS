@@ -20,6 +20,7 @@ import (
 	"runtime"
 	"strconv"
 	"strings"
+	"sync/atomic"
 	"time"
 )
 
@@ -39,7 +40,27 @@ var LatestAPI = "https://api.github.com/repos/" + Repo + "/releases/latest"
 
 const maxBinary = 200 << 20 // refuse absurd downloads
 
-var client = &http.Client{Timeout: 2 * time.Minute}
+// apiTimeout bounds the small "which release is newest?" request. It is short because GitHub
+// answers quickly when it answers at all.
+const apiTimeout = 15 * time.Second
+
+// MaxDownloadTime is the overall limit for installing an update: two downloads (the checksum
+// list and the program itself). It is generous on purpose, because a slow connection must still
+// finish; what actually catches a dead download is downloadIdle below.
+const MaxDownloadTime = 30 * time.Minute
+
+// downloadIdle is how long a download may go without receiving a single byte before it counts as
+// stalled. A variable so tests can shorten it.
+var downloadIdle = 30 * time.Second
+
+var (
+	// apiClient is used for the GitHub release check.
+	apiClient = &http.Client{Timeout: apiTimeout}
+	// downloadClient has no Client.Timeout: that timeout covers reading the whole response body,
+	// so it would kill a download that is slow but still making progress. The idle watchdog in
+	// download() is what stops a download that has actually died.
+	downloadClient = &http.Client{}
+)
 
 // Release describes the newest published release.
 type Release struct {
@@ -58,7 +79,7 @@ func Latest(ctx context.Context) (Release, error) {
 	}
 	req.Header.Set("Accept", "application/vnd.github+json")
 	req.Header.Set("User-Agent", "NestNAS-updater")
-	resp, err := client.Do(req)
+	resp, err := apiClient.Do(req)
 	if err != nil {
 		return Release{}, errors.New("couldn't reach GitHub. Check this computer's internet connection")
 	}
@@ -157,22 +178,60 @@ func CanReplace(exe string) (bool, string) {
 	return true, ""
 }
 
+// errDownloadStalled is returned when no data arrived for downloadIdle: the connection is dead,
+// even if the server never closed it.
+var errDownloadStalled = errors.New("the download stopped: no data arrived for a while. Check the internet connection and try again")
+
+// progressReader calls progress after every read that returned data, so the watchdog knows the
+// download is still moving.
+type progressReader struct {
+	r        io.Reader
+	progress func()
+}
+
+func (p *progressReader) Read(b []byte) (int, error) {
+	n, err := p.r.Read(b)
+	if n > 0 && p.progress != nil {
+		p.progress()
+	}
+	return n, err
+}
+
 func download(ctx context.Context, url string, w io.Writer, limit int64) error {
+	ctx, cancel := context.WithTimeout(ctx, MaxDownloadTime)
+	defer cancel()
+
+	// The watchdog only fires when nothing has arrived for downloadIdle, so a slow but steady
+	// download keeps going for as long as it needs.
+	var stalled atomic.Bool
+	watchdog := time.AfterFunc(downloadIdle, func() {
+		stalled.Store(true)
+		cancel()
+	})
+	defer watchdog.Stop()
+
 	req, err := http.NewRequestWithContext(ctx, "GET", url, nil)
 	if err != nil {
 		return err
 	}
 	req.Header.Set("User-Agent", "NestNAS-updater")
-	resp, err := client.Do(req)
+	resp, err := downloadClient.Do(req)
 	if err != nil {
+		if stalled.Load() {
+			return errDownloadStalled
+		}
 		return errors.New("the download failed. Check the internet connection and try again")
 	}
 	defer resp.Body.Close()
 	if resp.StatusCode != 200 {
 		return fmt.Errorf("the download failed (GitHub answered %d)", resp.StatusCode)
 	}
-	n, err := io.Copy(w, io.LimitReader(resp.Body, limit+1))
+	body := &progressReader{r: resp.Body, progress: func() { watchdog.Reset(downloadIdle) }}
+	n, err := io.Copy(w, io.LimitReader(body, limit+1))
 	if err != nil {
+		if stalled.Load() {
+			return errDownloadStalled
+		}
 		return errors.New("the download was interrupted. Try again")
 	}
 	if n > limit {
