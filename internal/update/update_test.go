@@ -1,16 +1,20 @@
 package update
 
 import (
+	"bytes"
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
+	"errors"
+	"io"
 	"net/http"
 	"net/http/httptest"
 	"os"
 	"path/filepath"
 	"runtime"
 	"testing"
+	"time"
 )
 
 func TestNewer(t *testing.T) {
@@ -141,5 +145,83 @@ func TestCanReplaceReadOnlyFolder(t *testing.T) {
 	defer os.Chmod(dir, 0o755)
 	if ok, why := CanReplace(exe); ok || why == "" {
 		t.Fatal("read-only folder reported as replaceable")
+	}
+}
+
+// shortIdle makes downloadIdle short for one test and puts it back afterwards.
+func shortIdle(d time.Duration) func() {
+	old := downloadIdle
+	downloadIdle = d
+	return func() { downloadIdle = old }
+}
+
+// TestDownloadSurvivesASlowConnection checks that a download which keeps receiving data, but
+// takes longer than the idle timeout in total, still finishes. A fixed total timeout would fail
+// here, which is exactly the bug: a slow connection could never install an update.
+func TestDownloadSurvivesASlowConnection(t *testing.T) {
+	defer shortIdle(150 * time.Millisecond)()
+
+	payload := []byte("a slow but steady release file")
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		fl, _ := w.(http.Flusher)
+		for i := range payload {
+			if _, err := w.Write(payload[i : i+1]); err != nil {
+				return
+			}
+			if fl != nil {
+				fl.Flush()
+			}
+			time.Sleep(20 * time.Millisecond)
+		}
+	}))
+	defer srv.Close()
+
+	var got bytes.Buffer
+	if err := download(context.Background(), srv.URL, &got, 1<<20); err != nil {
+		t.Fatalf("a slow but steady download failed: %v", err)
+	}
+	if !bytes.Equal(got.Bytes(), payload) {
+		t.Fatalf("downloaded %q, want %q", got.Bytes(), payload)
+	}
+}
+
+// TestDownloadStopsWhenNothingArrives checks that a download which dies mid-way fails quickly
+// with a message that says what happened, instead of waiting forever.
+func TestDownloadStopsWhenNothingArrives(t *testing.T) {
+	defer shortIdle(100 * time.Millisecond)()
+
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Length", "1000")
+		if _, err := w.Write([]byte("first bytes, then silence")); err != nil {
+			return
+		}
+		if fl, ok := w.(http.Flusher); ok {
+			fl.Flush()
+		}
+		<-r.Context().Done() // never send the rest
+	}))
+	defer srv.Close()
+
+	start := time.Now()
+	err := download(context.Background(), srv.URL, io.Discard, 1<<20)
+	if !errors.Is(err, errDownloadStalled) {
+		t.Fatalf("a stalled download returned %v, want %v", err, errDownloadStalled)
+	}
+	if waited := time.Since(start); waited > 5*time.Second {
+		t.Fatalf("the stalled download took %v to give up", waited)
+	}
+}
+
+// TestDownloadStillRefusesALargeFile checks the size limit still works after the timeout change.
+func TestDownloadStillRefusesALargeFile(t *testing.T) {
+	payload := bytes.Repeat([]byte("x"), 4096)
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Write(payload)
+	}))
+	defer srv.Close()
+
+	err := download(context.Background(), srv.URL, io.Discard, 1024)
+	if err == nil {
+		t.Fatal("a file larger than the limit was accepted")
 	}
 }
