@@ -40,39 +40,41 @@ type Server struct {
 	Version string
 	Port    int
 
-	shareMu      sync.RWMutex // keep grant resolution and filesystem changes in sync
-	mu           sync.Mutex
-	sessions     map[string]session
-	fails        map[string][]time.Time // ip -> recent failed logins
-	checking     map[string]int         // ip -> password checks running now
-	checked      *sync.Cond             // one of them finished
-	quotas       sync.Map               // user -> *userQuota
-	temps        sync.Map               // names of uploads still being written
-	usage        map[string]usageEntry
-	davKey       []byte
-	davCache     map[string]davEntry
-	vault        *vault.Vault
-	conv         converter
-	smart        smartState
-	moving       int32 // 1 while the storage is being moved to a new location
-	activeWrites int32 // uploads in progress
-	smove        storageMove
-	lan          netState     // Network tab: recent NestNAS users by address, name cache, scans
-	upd          updater      // Settings: checking for and installing updates
-	trust        trustedState // trusted address: Let's Encrypt certificate for a DuckDNS name
-	convRunning  int32
-	thumbs       *thumbCache
-	thumbSem     chan struct{}
-	home         string     // NestNAS settings folder (auto-unlock key lives here)
-	autoAt       time.Time  // last auto-unlock attempt
-	TLSPort      int        // 0 = HTTPS disabled
-	SetupPort    int        // 0 = device-setup page disabled
-	caPEM        []byte     // public CA certificate served at /ca.crt
-	caPrint      string     // its SHA-256 fingerprint
-	idMu         sync.Mutex // serialises stamping a storage identity
-	okPath       string     // storage path whose identity marker was verified recently
-	okAt         time.Time  // when it was verified
-	relocAt      time.Time  // last time we scanned for the drive at a new location
+	shareMu        sync.RWMutex // keep grant resolution and filesystem changes in sync
+	mu             sync.Mutex
+	sessions       map[string]session
+	totpPending    map[string]totpPendingEntry
+	totpChallenges map[string]totpChallengeEntry
+	fails          map[string][]time.Time // ip -> recent failed logins
+	checking       map[string]int         // ip -> password checks running now
+	checked        *sync.Cond             // one of them finished
+	quotas         sync.Map               // user -> *userQuota
+	temps          sync.Map               // names of uploads still being written
+	usage          map[string]usageEntry
+	davKey         []byte
+	davCache       map[string]davEntry
+	vault          *vault.Vault
+	conv           converter
+	smart          smartState
+	moving         int32 // 1 while the storage is being moved to a new location
+	activeWrites   int32 // uploads in progress
+	smove          storageMove
+	lan            netState     // Network tab: recent NestNAS users by address, name cache, scans
+	upd            updater      // Settings: checking for and installing updates
+	trust          trustedState // trusted address: Let's Encrypt certificate for a DuckDNS name
+	convRunning    int32
+	thumbs         *thumbCache
+	thumbSem       chan struct{}
+	home           string     // NestNAS settings folder (auto-unlock key lives here)
+	autoAt         time.Time  // last auto-unlock attempt
+	TLSPort        int        // 0 = HTTPS disabled
+	SetupPort      int        // 0 = device-setup page disabled
+	caPEM          []byte     // public CA certificate served at /ca.crt
+	caPrint        string     // its SHA-256 fingerprint
+	idMu           sync.Mutex // serialises stamping a storage identity
+	okPath         string     // storage path whose identity marker was verified recently
+	okAt           time.Time  // when it was verified
+	relocAt        time.Time  // last time we scanned for the drive at a new location
 
 	probes  probeCache // movies: what ffprobe said about each video
 	watch   watchStore // movies: where each user stopped
@@ -87,7 +89,8 @@ type Server struct {
 
 func New(st *config.Store, version string, port int) *Server {
 	s := &Server{st: st, Version: version, Port: port,
-		sessions: map[string]session{}, fails: map[string][]time.Time{},
+		sessions: map[string]session{}, totpPending: map[string]totpPendingEntry{},
+		totpChallenges: map[string]totpChallengeEntry{}, fails: map[string][]time.Time{},
 		checking: map[string]int{}, usage: map[string]usageEntry{},
 		davKey: newDavKey(), davCache: map[string]davEntry{}, vault: vault.New(),
 		thumbs: newThumbCache(48 << 20), thumbSem: make(chan struct{}, 3)}
@@ -107,12 +110,16 @@ func New(st *config.Store, version string, port int) *Server {
 	m.HandleFunc("/api/status", s.status)
 	m.HandleFunc("/api/setup", s.setup)
 	m.HandleFunc("/api/login", s.login)
+	m.HandleFunc("/api/login/totp", s.loginTOTP)
 	m.HandleFunc("/api/setup/browse", s.browse)
 	m.HandleFunc("/api/setup/mkdir", s.browseMkdir)
 	m.HandleFunc("/api/logout", s.logout)
 
 	m.HandleFunc("/api/me", s.authed(s.me))
 	m.HandleFunc("/api/password", s.authed(s.changePassword))
+	m.HandleFunc("/api/totp/setup", s.authed(s.totpSetup))
+	m.HandleFunc("/api/totp/confirm", s.authed(s.totpConfirm))
+	m.HandleFunc("/api/totp/disable", s.authed(s.totpDisable))
 	m.HandleFunc("/api/list", s.authed(s.list))
 	m.HandleFunc("/api/folder-shares", s.authed(s.shareMutation(s.folderShares)))
 	m.HandleFunc("/api/folder-shares/revoke", s.authed(s.shareMutation(s.revokeFolderShare)))

@@ -21,11 +21,15 @@ const GB = int64(1) << 30
 var nameRe = regexp.MustCompile(`^[a-z0-9_-]{1,32}$`)
 
 type User struct {
-	Name       string `json:"name"`
-	Salt       string `json:"salt"`
-	Hash       string `json:"hash"` // "<iterations>$<hex>"; bare hex = auth.LegacyIterations
-	Admin      bool   `json:"admin"`
-	QuotaBytes int64  `json:"quota_bytes"`
+	Name               string   `json:"name"`
+	Salt               string   `json:"salt"`
+	Hash               string   `json:"hash"` // "<iterations>$<hex>"; bare hex = auth.LegacyIterations
+	Admin              bool     `json:"admin"`
+	QuotaBytes         int64    `json:"quota_bytes"`
+	TOTPEnabled        bool     `json:"totp_enabled,omitempty"`
+	TOTPSecret         string   `json:"totp_secret,omitempty"`
+	TOTPLastStep       *int64   `json:"totp_last_step,omitempty"`
+	TOTPRecoveryHashes []string `json:"totp_recovery_hashes,omitempty"`
 }
 
 type Share struct {
@@ -329,6 +333,92 @@ func (s *Store) SetPassword(name, password string) error {
 		}
 	}
 	return ErrNotFound
+}
+
+// EnableTOTP turns on TOTP two-factor authentication for name and stores hashed recovery codes.
+func (s *Store) EnableTOTP(name, secret string, step int64, recoveryHashes []string) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if secret == "" {
+		return ErrInvalid
+	}
+	for i := range s.c.Users {
+		if s.c.Users[i].Name == name {
+			before := s.c.Users[i]
+			beforeHashes := slices.Clone(before.TOTPRecoveryHashes)
+			stepCopy := step
+			s.c.Users[i].TOTPEnabled = true
+			s.c.Users[i].TOTPSecret = secret
+			s.c.Users[i].TOTPLastStep = &stepCopy
+			s.c.Users[i].TOTPRecoveryHashes = slices.Clone(recoveryHashes)
+			if err := s.save(); err != nil {
+				s.c.Users[i] = before
+				s.c.Users[i].TOTPRecoveryHashes = beforeHashes
+				return err
+			}
+			return nil
+		}
+	}
+	return ErrNotFound
+}
+
+// DisableTOTP clears TOTP settings and recovery codes for name.
+func (s *Store) DisableTOTP(name string) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	for i := range s.c.Users {
+		if s.c.Users[i].Name == name {
+			before := s.c.Users[i]
+			beforeHashes := slices.Clone(before.TOTPRecoveryHashes)
+			s.c.Users[i].TOTPEnabled = false
+			s.c.Users[i].TOTPSecret = ""
+			s.c.Users[i].TOTPLastStep = nil
+			s.c.Users[i].TOTPRecoveryHashes = nil
+			if err := s.save(); err != nil {
+				s.c.Users[i] = before
+				s.c.Users[i].TOTPRecoveryHashes = beforeHashes
+				return err
+			}
+			return nil
+		}
+	}
+	return ErrNotFound
+}
+
+// VerifyAndConsumeTOTP atomically verifies a TOTP code or single-use recovery code for name.
+func (s *Store) VerifyAndConsumeTOTP(name, code string, now time.Time) (bool, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	for i := range s.c.Users {
+		u := &s.c.Users[i]
+		if u.Name != name {
+			continue
+		}
+		if !u.TOTPEnabled || u.TOTPSecret == "" {
+			return false, nil
+		}
+		if step, ok := auth.VerifyTOTP(u.TOTPSecret, code, now, u.TOTPLastStep); ok {
+			prevStep := u.TOTPLastStep
+			stepCopy := step
+			u.TOTPLastStep = &stepCopy
+			if err := s.save(); err != nil {
+				u.TOTPLastStep = prevStep
+				return false, err
+			}
+			return true, nil
+		}
+		if idx, ok := auth.VerifyRecoveryCode(code, u.TOTPRecoveryHashes); ok {
+			prevHashes := slices.Clone(u.TOTPRecoveryHashes)
+			u.TOTPRecoveryHashes = slices.Delete(slices.Clone(u.TOTPRecoveryHashes), idx, idx+1)
+			if err := s.save(); err != nil {
+				u.TOTPRecoveryHashes = prevHashes
+				return false, err
+			}
+			return true, nil
+		}
+		return false, nil
+	}
+	return false, ErrNotFound
 }
 
 func (s *Store) SetQuota(name string, quota int64) error {

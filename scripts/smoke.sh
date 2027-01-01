@@ -908,6 +908,33 @@ chk "monitor: CPU reading is a percentage or unavailable" "$($C $B/api/monitor |
 chk "monitor: the drive section has usage figures" "$($C $B/api/monitor | python3 -c "import sys,json;d=json.load(sys.stdin)['drive'];print(d['connected'] and d['total']>0 and d['free']>0)")" True
 chk "monitor: downloads still work after counting (range request)" "$($C -H 'Range: bytes=0-9' "$B/api/download?path=/speed.bin" | wc -c)" 10
 
+# --- optional two-factor authentication (TOTP) ---
+T2_SETUP=$($C -X POST -d '{"password":"password123"}' $B/api/totp/setup)
+T2_SECRET=$(echo "$T2_SETUP" | python3 -c "import sys,json;print(json.load(sys.stdin)['secret'])")
+T2_URI=$(echo "$T2_SETUP" | python3 -c "import sys,json;print(json.load(sys.stdin)['uri'])")
+chk "totp: setup returns secret and otpauth uri" "$([ -n "$T2_SECRET" ] && echo "$T2_URI" | grep -c '^otpauth://totp/')" 1
+chk "totp: qr endpoint renders otpauth uri" "$($C -G --data-urlencode "text=$T2_URI" $B/api/qr | grep -c '<svg')" 1
+T2_CODE(){ python3 -c "import base64,hashlib,hmac,struct,time;s='$1'.upper();k=base64.b32decode(s+'='*((-len(s))%8));c=int(time.time()//30)+(${2:-0});h=hmac.new(k,struct.pack('>Q',c),hashlib.sha1).digest();o=h[-1]&15;v=(struct.unpack('>I',h[o:o+4])[0]&0x7fffffff)%1000000;print(f'{v:06d}')"; }
+T2_C1=$(T2_CODE "$T2_SECRET" 0)
+chk "totp: confirm rejects invalid code" "$(code -b $J -X POST -d '{"password":"password123","code":"000000"}' $B/api/totp/confirm)" 401
+T2_CF=$($C -X POST -d "{\"password\":\"password123\",\"code\":\"$T2_C1\"}" $B/api/totp/confirm)
+T2_REC=$(echo "$T2_CF" | python3 -c "import sys,json;r=json.load(sys.stdin)['recovery_codes'];print(r[0] if len(r)==8 else '')")
+chk "totp: confirm returns 8 recovery codes" "$([ -n "$T2_REC" ] && echo yes || echo no)" yes
+T2_CH=$(curl -s -c "$T/t2jar" -X POST -d '{"username":"admin","password":"password123"}' $B/api/login)
+chk "totp: login with 2FA requires challenge without session" "$(echo "$T2_CH" | python3 -c "import sys,json;d=json.load(sys.stdin);print(bool(d.get('totp_required')) and bool(d.get('challenge')))"):$(code -b "$T/t2jar" $B/api/me)" True:401
+T2_TOK=$(echo "$T2_CH" | python3 -c "import sys,json;print(json.load(sys.stdin)['challenge'])")
+T2_C2=$(T2_CODE "$T2_SECRET" 1)
+chk "totp: second-factor login accepts code" "$(code -b "$T/t2jar" -c "$T/t2jar" -X POST -d "{\"challenge\":\"$T2_TOK\",\"code\":\"$T2_C2\"}" $B/api/login/totp):$(code -b "$T/t2jar" $B/api/me)" 200:200
+T2_CH2=$(curl -s -c "$T/t2jar2" -X POST -d '{"username":"admin","password":"password123"}' $B/api/login | python3 -c "import sys,json;print(json.load(sys.stdin)['challenge'])")
+chk "totp: rejects replayed TOTP code" "$(code -b "$T/t2jar2" -c "$T/t2jar2" -X POST -d "{\"challenge\":\"$T2_CH2\",\"code\":\"$T2_C2\"}" $B/api/login/totp)" 401
+chk "totp: accepts single-use recovery code once" "$(code -b "$T/t2jar2" -c "$T/t2jar2" -X POST -d "{\"challenge\":\"$T2_CH2\",\"code\":\"$T2_REC\"}" $B/api/login/totp):$(code -b "$T/t2jar2" $B/api/me)" 200:200
+kill $PID 2>/dev/null; wait $PID 2>/dev/null
+DIS_OUT=$(NESTNAS_HOME="$T/home" "$BIN" user disable-2fa --home "$T/home" admin 2>&1)
+chk "totp: CLI disable-2fa turns it off" "$(echo "$DIS_OUT" | grep -c 'turned off')" 1
+start
+$C -X POST -d '{"username":"admin","password":"password123"}' $B/api/login >/dev/null
+chk "totp: password login works after CLI disable-2fa" "$(code -b "$T/t2jar3" -c "$T/t2jar3" -X POST -d '{"username":"admin","password":"password123"}' $B/api/login)" 200
+
 # --- turning encryption on and off for an existing NAS (plain-mode run only) ---
 if [ "$ENC" = 0 ]; then
   waitconv(){ for i in $(seq 1 40); do [ "$(curl -s -b $J $B/api/vault | grep -c '"running":false')" = 1 ] && return; sleep 0.5; done; }

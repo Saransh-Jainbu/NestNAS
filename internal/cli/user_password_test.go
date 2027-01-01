@@ -52,3 +52,32 @@ func TestReadPasswordInputBackspaceRemovesFullRune(t *testing.T) {
 		t.Fatalf("password after backspace = %q, want %q", got, "hlo")
 	}
 }
+
+func TestDisableUserTOTP(t *testing.T) {
+	st, err := config.Open(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := st.Setup("admin", "oldpassword", filepath.Join(t.TempDir(), "storage"), 1); err != nil {
+		t.Fatal(err)
+	}
+
+	if _, err := disableUserTOTP(st, "missing"); err != errUserNotFound {
+		t.Fatalf("missing user error = %v, want %v", err, errUserNotFound)
+	}
+	wasEnabled, err := disableUserTOTP(st, "admin")
+	if err != nil || wasEnabled {
+		t.Fatalf("disable when already off = (%v, %v), want (false, nil)", wasEnabled, err)
+	}
+	if err := st.EnableTOTP("admin", "JBSWY3DPEHPK3PXP", 10, []string{"hash1"}); err != nil {
+		t.Fatal(err)
+	}
+	wasEnabled, err = disableUserTOTP(st, "admin")
+	if err != nil || !wasEnabled {
+		t.Fatalf("disable when enabled = (%v, %v), want (true, nil)", wasEnabled, err)
+	}
+	u, ok := st.User("admin")
+	if !ok || u.TOTPEnabled || u.TOTPSecret != "" || len(u.TOTPRecoveryHashes) != 0 {
+		t.Fatalf("TOTP fields not cleared after disable: %+v", u)
+	}
+}
