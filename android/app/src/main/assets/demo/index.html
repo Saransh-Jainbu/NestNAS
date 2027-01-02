@@ -1,0 +1,297 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data:; media-src 'self'; style-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-inline'; connect-src 'none'; form-action 'none'; base-uri 'none'">
+<title>NestNAS Demo</title>
+<style>
+  :root { color-scheme: dark; --bg:#05080c; --card:#0f1720; --line:#1e2c3a; --ink:#e8f1f8; --mute:#8aa0b2; --accent:#6dc8ff; }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  body { margin:0; background:var(--bg); color:var(--ink); font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; padding-bottom: 32px; }
+  header { padding: 18px 16px 10px; display:flex; align-items:center; gap:12px; }
+  .logo { width:36px; height:36px; border-radius:10px; background:linear-gradient(135deg,#6dc8ff,#2563eb); display:grid; place-items:center; font-weight:800; color:#05080c; }
+  h1 { font-size:20px; margin:0; font-weight:700; letter-spacing:.2px; }
+  .sub { color:var(--mute); font-size:12px; margin-top:2px; }
+  .exit { margin-left:auto; color:#05080c; background:var(--accent); border-radius:999px; padding:9px 14px; font-weight:700; font-size:13px; text-decoration:none; white-space:nowrap; }
+  .banner { margin: 4px 16px 14px; padding: 10px 12px; border:1px solid #1d4f6e; background:#0a1a26; border-radius:12px; color:#bfe4fa; font-size:12px; line-height:1.45; }
+  nav { display:flex; gap:8px; padding: 0 16px 14px; }
+  nav button { flex:1; background:var(--card); color:var(--ink); border:1px solid var(--line); border-radius:12px; padding:11px 8px; font-size:14px; font-weight:600; }
+  nav button.active { border-color:var(--accent); color:var(--accent); background:#0c1c2a; }
+  main { padding: 0 16px; }
+  .section-title { display:flex; align-items:center; justify-content:space-between; margin: 2px 0 10px; }
+  .section-title h2 { font-size:15px; margin:0; }
+  .pill { font-size:11px; color:var(--mute); border:1px solid var(--line); border-radius:999px; padding:3px 9px; }
+  .grid { display:grid; gap:10px; }
+  .folder, .file, .card { background:var(--card); border:1px solid var(--line); border-radius:14px; padding:13px; }
+  .folder { display:flex; align-items:center; gap:12px; }
+  .folder:active, .file:active { background:#132131; }
+  .folder-icon { width:38px; height:38px; border-radius:10px; background:#102a3d; display:grid; place-items:center; font-size:19px; }
+  .name { font-size:14px; font-weight:600; }
+  .meta { font-size:12px; color:var(--mute); margin-top:2px; }
+  .chev { margin-left:auto; color:var(--mute); font-size:18px; }
+  .photos { display:grid; grid-template-columns: 1fr 1fr; gap:10px; }
+  .photo { padding:0; background:var(--card); border:1px solid var(--line); border-radius:14px; overflow:hidden; color:var(--ink); text-align:left; }
+  .photo.wide { grid-column: 1 / -1; }
+  .photo img { display:block; width:100%; aspect-ratio: 3 / 2; object-fit:cover; background:#0b131c; }
+  .photo .cap { padding:8px 10px 10px; font-size:12px; color:var(--mute); }
+  .photo .cap strong { display:block; color:var(--ink); font-size:13px; font-weight:600; margin-bottom:2px; }
+  .lightbox { position:fixed; inset:0; background:rgba(2,5,9,.94); display:none; flex-direction:column; justify-content:center; align-items:center; padding:18px; z-index:20; }
+  .lightbox.open { display:flex; }
+  .lightbox img { max-width:100%; max-height:70vh; border-radius:12px; border:1px solid var(--line); }
+  .lightbox p { color:var(--mute); font-size:13px; margin:12px 0 16px; text-align:center; }
+  .btn { background:var(--card); color:var(--ink); border:1px solid var(--line); border-radius:10px; padding:10px 16px; font-size:13px; font-weight:600; }
+  .btn.accent { background:var(--accent); color:#05080c; border-color:var(--accent); }
+  video { width:100%; border-radius:14px; background:#000; border:1px solid var(--line); display:block; }
+  .video-meta { display:flex; justify-content:space-between; align-items:center; margin-top:10px; }
+  .note { color:var(--mute); font-size:12px; line-height:1.5; margin-top:12px; }
+  .file { display:flex; align-items:center; gap:12px; }
+  .file-icon { width:36px; height:36px; border-radius:9px; background:#102a3d; display:grid; place-items:center; font-size:17px; }
+  .preview { margin-top:12px; }
+  .preview pre { background:#0a121a; border:1px solid var(--line); border-radius:12px; padding:12px; font-size:12px; line-height:1.5; color:#cfe3f2; overflow:auto; white-space:pre-wrap; margin:0; }
+  .toast { position:fixed; left:16px; right:16px; bottom:20px; background:#102231; border:1px solid #1d4f6e; color:#d8eefc; padding:12px 14px; border-radius:12px; font-size:13px; text-align:center; opacity:0; pointer-events:none; transition:opacity .18s ease; z-index:30; }
+  .toast.show { opacity:1; }
+  .hidden { display:none !important; }
+</style>
+</head>
+<body>
+<header>
+  <div class="logo" aria-hidden="true">N</div>
+  <div>
+    <h1>NestNAS</h1>
+    <div class="sub">Demo mode &middot; read-only sample</div>
+  </div>
+  <a class="exit" href="nestnas://exit-demo">Exit demo</a>
+</header>
+
+<div class="banner">
+  This is a bundled, offline demo. It does not connect to a NAS or the internet, cannot upload or delete files, and saves nothing. Exit the demo at any time to pair with your own NestNAS.
+</div>
+
+<nav aria-label="Demo sections">
+  <button type="button" data-tab="files" class="active">Files</button>
+  <button type="button" data-tab="photos">Photos</button>
+  <button type="button" data-tab="video">Video</button>
+</nav>
+
+<main>
+  <section id="tab-files">
+    <div class="section-title">
+      <h2 id="files-heading">Files</h2>
+      <span class="pill">Read-only</span>
+    </div>
+    <div id="folder-list" class="grid"></div>
+    <div id="file-list" class="grid hidden"></div>
+    <div id="preview" class="preview hidden">
+      <div class="section-title"><h2 id="preview-name">Preview</h2></div>
+      <pre id="preview-body"></pre>
+      <p class="note">Sample preview only. Uploading, editing, sharing and deleting are disabled in the demo.</p>
+    </div>
+    <p class="note">These folders and files are synthetic sample data bundled with the app. They do not exist on a real NAS.</p>
+  </section>
+
+  <section id="tab-photos" class="hidden">
+    <div class="section-title">
+      <h2>Photos</h2>
+      <span class="pill">3 sample photos</span>
+    </div>
+    <div class="photos" id="photo-grid"></div>
+    <p class="note">Tap a photo to view it. Sample images are generated illustrations bundled with the app.</p>
+  </section>
+
+  <section id="tab-video" class="hidden">
+    <div class="section-title">
+      <h2>Video</h2>
+      <span class="pill">Sample clip</span>
+    </div>
+    <video id="demo-video" controls playsinline preload="metadata" poster="demo/photos/picnic-sky.png">
+      <source src="demo/media/sample-reel.mp4" type="video/mp4">
+      Your device could not play this sample video.
+    </video>
+    <div class="video-meta">
+      <div>
+        <div class="name">Sample reel.mp4</div>
+        <div class="meta">2 seconds &middot; synthetic test clip with tone</div>
+      </div>
+    </div>
+    <p class="note">Use the fullscreen control in the player to test full-screen playback. Downloads are disabled in the demo.</p>
+  </section>
+</main>
+
+<div id="lightbox" class="lightbox" role="dialog" aria-modal="true" aria-label="Photo preview">
+  <img id="lightbox-img" alt="">
+  <p id="lightbox-cap"></p>
+  <button type="button" class="btn accent" id="lightbox-close">Close</button>
+</div>
+
+<div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+<script>
+(function () {
+  'use strict';
+
+  var folders = {
+    'Documents': [
+      { name: 'Welcome.txt', kind: 'text', size: '0.6 KB', body: 'Welcome to the NestNAS demo.\n\nThis read-only sample shows how files look in the app. In a paired app you can browse your NAS folders, preview supported files, upload new files and download copies.\n\nNothing here touches your device or a real NAS.' },
+      { name: 'Home notes.txt', kind: 'text', size: '0.4 KB', body: 'Home notes (sample)\n\n- Wi-Fi: HomeMesh\n- NAS name: Demo-NAS\n- Backup day: Sunday\n\nDemo data only.' },
+      { name: 'Household budget.csv', kind: 'text', size: '0.8 KB', body: 'Month,Rent,Food,Savings\nJanuary,1200,410,300\nFebruary,1200,395,320\nMarch,1200,430,290' }
+    ],
+    'Photos': [
+      { name: 'dusk-lake.png', kind: 'photo', size: '10 KB', body: null },
+      { name: 'forest-trail.png', kind: 'photo', size: '12 KB', body: null },
+      { name: 'picnic-sky.png', kind: 'photo', size: '2 KB', body: null }
+    ],
+    'Videos': [
+      { name: 'sample-reel.mp4', kind: 'video', size: '37 KB', body: null }
+    ]
+  };
+
+  var photos = [
+    { file: 'dusk-lake.png', src: 'demo/photos/dusk-lake.png', title: 'Dusk lake', desc: 'Illustration &middot; 480 &times; 320' },
+    { file: 'forest-trail.png', src: 'demo/photos/forest-trail.png', title: 'Forest trail', desc: 'Illustration &middot; 480 &times; 320' },
+    { file: 'picnic-sky.png', src: 'demo/photos/picnic-sky.png', title: 'Picnic sky', desc: 'Illustration &middot; 480 &times; 320' }
+  ];
+
+  function $(id) { return document.getElementById(id); }
+  var toastTimer = null;
+  function toast(msg) {
+    var t = $('toast');
+    t.textContent = msg;
+    t.classList.add('show');
+    if (toastTimer) clearTimeout(toastTimer);
+    toastTimer = setTimeout(function () { t.classList.remove('show'); }, 2200);
+  }
+
+  // Tabs
+  var tabs = document.querySelectorAll('nav button');
+  function showTab(name) {
+    for (var i = 0; i < tabs.length; i++) {
+      tabs[i].classList.toggle('active', tabs[i].getAttribute('data-tab') === name);
+    }
+    $('tab-files').classList.toggle('hidden', name !== 'files');
+    $('tab-photos').classList.toggle('hidden', name !== 'photos');
+    $('tab-video').classList.toggle('hidden', name !== 'video');
+    if (name !== 'video') {
+      try { $('demo-video').pause(); } catch (e) {}
+    }
+    window.scrollTo(0, 0);
+  }
+  for (var i = 0; i < tabs.length; i++) {
+    tabs[i].addEventListener('click', function () { showTab(this.getAttribute('data-tab')); });
+  }
+
+  // Files
+  var folderList = $('folder-list');
+  var fileList = $('file-list');
+  var preview = $('preview');
+
+  function openFolder(name) {
+    $('files-heading').textContent = 'Files / ' + name;
+    folderList.classList.add('hidden');
+    preview.classList.add('hidden');
+    fileList.classList.remove('hidden');
+    fileList.innerHTML = '';
+
+    var back = document.createElement('button');
+    back.type = 'button';
+    back.className = 'folder';
+    back.innerHTML = '<span class="folder-icon">&#8592;</span><span><span class="name">All folders</span><span class="meta">Back to demo folders</span></span>';
+    back.addEventListener('click', closeFolder);
+    fileList.appendChild(back);
+
+    folders[name].forEach(function (file) {
+      var row = document.createElement('button');
+      row.type = 'button';
+      row.className = 'file';
+      var icon = file.kind === 'photo' ? '&#128247;' : file.kind === 'video' ? '&#127916;' : '&#128459;';
+      var safeName = document.createElement('span');
+      safeName.className = 'name';
+      safeName.textContent = file.name;
+      var metaText = file.size + ' &middot; ' + (file.kind === 'text' ? 'Text document' : file.kind === 'photo' ? 'Image' : 'Video');
+      var left = document.createElement('span');
+      left.innerHTML = '<span class="file-icon">' + icon + '</span>';
+      var mid = document.createElement('span');
+      mid.appendChild(safeName);
+      var meta = document.createElement('span');
+      meta.className = 'meta';
+      meta.innerHTML = metaText;
+      mid.appendChild(meta);
+      row.appendChild(left);
+      row.appendChild(mid);
+      row.addEventListener('click', function () { openFile(file); });
+      fileList.appendChild(row);
+    });
+  }
+
+  function closeFolder() {
+    $('files-heading').textContent = 'Files';
+    fileList.classList.add('hidden');
+    preview.classList.add('hidden');
+    folderList.classList.remove('hidden');
+  }
+
+  function openFile(file) {
+    if (file.kind === 'photo') {
+      var p = photos.filter(function (x) { return x.file === file.name; })[0];
+      if (p) openLightbox(p);
+      return;
+    }
+    if (file.kind === 'video') {
+      showTab('video');
+      return;
+    }
+    $('preview-name').textContent = file.name;
+    $('preview-body').textContent = file.body || '';
+    preview.classList.remove('hidden');
+    preview.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+  }
+
+  Object.keys(folders).forEach(function (name) {
+    var btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'folder';
+    var count = folders[name].length;
+    btn.innerHTML = '<span class="folder-icon">&#128193;</span><span><span class="name"></span><span class="meta"></span></span><span class="chev">&#8250;</span>';
+    btn.querySelector('.name').textContent = name;
+    btn.querySelector('.meta').textContent = count + (count === 1 ? ' item' : ' items') + ' &middot; sample';
+    btn.addEventListener('click', function () { openFolder(name); });
+    folderList.appendChild(btn);
+  });
+
+  // Photos
+  var photoGrid = $('photo-grid');
+  photos.forEach(function (p, index) {
+    var card = document.createElement('button');
+    card.type = 'button';
+    card.className = 'photo' + (index === 2 ? ' wide' : '');
+    var img = document.createElement('img');
+    img.src = p.src;
+    img.alt = p.title;
+    img.loading = 'lazy';
+    var cap = document.createElement('span');
+    cap.className = 'cap';
+    cap.innerHTML = '<strong>' + p.title + '</strong>' + p.desc;
+    card.appendChild(img);
+    card.appendChild(cap);
+    card.addEventListener('click', function () { openLightbox(p); });
+    photoGrid.appendChild(card);
+  });
+
+  var lightbox = $('lightbox');
+  function openLightbox(p) {
+    $('lightbox-img').src = p.src;
+    $('lightbox-img').alt = p.title;
+    $('lightbox-cap').innerHTML = '<strong>' + p.title + '</strong> &middot; ' + p.desc;
+    lightbox.classList.add('open');
+  }
+  function closeLightbox() { lightbox.classList.remove('open'); }
+  $('lightbox-close').addEventListener('click', closeLightbox);
+  lightbox.addEventListener('click', function (e) { if (e.target === lightbox) closeLightbox(); });
+
+  // Demo-only read-only notice if something tries to leave the demo.
+  document.addEventListener('dragover', function (e) { e.preventDefault(); });
+  document.addEventListener('drop', function (e) { e.preventDefault(); toast('Demo mode is read-only.'); });
+})();
+</script>
+</body>
+</html>

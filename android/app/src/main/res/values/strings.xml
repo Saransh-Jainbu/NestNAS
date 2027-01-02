@@ -9,6 +9,10 @@
     <string name="type_address">Or type the address it shows</string>
     <string name="address_hint" translatable="false">https://192.168.1.5:8443</string>
     <string name="connect">Connect</string>
+    <string name="try_demo">Try the demo</string>
+    <string name="try_demo_hint">No NAS needed. Explore sample files, photos and a video in read-only demo mode.</string>
+    <string name="demo_read_only">Demo mode is read-only. Exit the demo to connect to your NAS.</string>
+    <string name="demo_failed">The demo couldn\'t load. Go back and try again.</string>
 
     <!-- Connecting and pairing dialogs -->
     <string name="bad_address">That doesn\'t look like a NestNAS address.</string>

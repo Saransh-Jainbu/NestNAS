@@ -23,6 +23,7 @@ import android.webkit.ValueCallback;
 import android.webkit.WebChromeClient;
 import android.webkit.WebResourceError;
 import android.webkit.WebResourceRequest;
+import android.webkit.WebResourceResponse;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
@@ -39,6 +40,9 @@ import com.google.mlkit.vision.barcode.common.Barcode;
 import com.google.mlkit.vision.codescanner.GmsBarcodeScannerOptions;
 import com.google.mlkit.vision.codescanner.GmsBarcodeScanning;
 
+import java.io.ByteArrayInputStream;
+import java.io.IOException;
+import java.io.InputStream;
 import java.security.cert.X509Certificate;
 
 /**
@@ -58,6 +62,7 @@ public class MainActivity extends Activity {
     private String base;            // e.g. https://192.168.1.5:8443
     private X509Certificate ca;     // the NAS's own certificate authority
     private ValueCallback<Uri[]> fileCallback;
+    private boolean demoMode;       // serving the bundled offline demo, not a real NAS
     private AlertDialog problem;
     private View fullVideo;         // the video while it is full screen, else null
     private WebChromeClient.CustomViewCallback fullVideoDone;
@@ -227,6 +232,16 @@ public class MainActivity extends Activity {
         go.setOnClickListener(v -> connect(addr.getText().toString(), null, false));
         col.addView(go, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
 
+        Button demo = new Button(this);
+        demo.setText(R.string.try_demo);
+        demo.setOnClickListener(v -> showDemo());
+        LinearLayout.LayoutParams demoParams = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        demoParams.topMargin = dp(14);
+        col.addView(demo, demoParams);
+        TextView demoHint = text(getString(R.string.try_demo_hint), 13, MUTE);
+        demoHint.setGravity(Gravity.CENTER);
+        col.addView(demoHint);
+
         ScrollView sv = new ScrollView(this);
         sv.setBackgroundColor(BG);
         sv.setFillViewport(true);
@@ -253,16 +268,22 @@ public class MainActivity extends Activity {
 
     // ---------- the dashboard ----------
 
-    private void showWeb() {
-        web = new WebView(this);
-        web.setBackgroundColor(BG);
-        WebSettings ws = web.getSettings();
+    private WebView newWebView() {
+        WebView w = new WebView(this);
+        w.setBackgroundColor(BG);
+        WebSettings ws = w.getSettings();
         ws.setJavaScriptEnabled(true);
         ws.setDomStorageEnabled(true);
         ws.setAllowFileAccess(false);
         ws.setAllowContentAccess(false);
         ws.setMediaPlaybackRequiresUserGesture(false);
         ws.setUserAgentString(ws.getUserAgentString() + " NestNASApp/1");
+        return w;
+    }
+
+    private void showWeb() {
+        demoMode = false;
+        web = newWebView();
         CookieManager.getInstance().setAcceptCookie(true);
 
         web.setWebViewClient(new WebViewClient() {
@@ -334,6 +355,92 @@ public class MainActivity extends Activity {
         web.loadUrl(base + "/");
     }
 
+    // ---------- offline demo ----------
+
+    /**
+     * Read-only tour of sample Files, Photos and Video, served entirely from bundled assets through
+     * a synthetic origin. No NAS, network, uploads, downloads or saved preferences are involved.
+     */
+    private void showDemo() {
+        hideFullVideo();
+        if (web != null) {
+            web.destroy();
+            web = null;
+        }
+        demoMode = true;
+        web = newWebView();
+        web.setWebViewClient(new WebViewClient() {
+            @Override
+            public WebResourceResponse shouldInterceptRequest(WebView v, WebResourceRequest r) {
+                return demoAsset(r.getUrl());
+            }
+
+            @Override
+            public boolean shouldOverrideUrlLoading(WebView v, WebResourceRequest r) {
+                Uri u = r.getUrl();
+                if ("nestnas".equalsIgnoreCase(u.getScheme()) && "exit-demo".equalsIgnoreCase(u.getHost())) {
+                    exitDemo();
+                    return true;
+                }
+                // Stay inside the bundled demo; block navigation anywhere else.
+                return !DemoMode.isDemoUrl(u.toString());
+            }
+
+            @Override
+            public void onReceivedError(WebView v, WebResourceRequest r, WebResourceError e) {
+                if (r.isForMainFrame()) toast(getString(R.string.demo_failed));
+            }
+        });
+        web.setWebChromeClient(new WebChromeClient() {
+            @Override
+            public void onShowCustomView(View view, CustomViewCallback done) {
+                showFullVideo(view, done);
+            }
+
+            @Override
+            public void onHideCustomView() {
+                hideFullVideo();
+            }
+
+            @Override
+            public boolean onShowFileChooser(WebView v, ValueCallback<Uri[]> cb, FileChooserParams p) {
+                // The demo is read-only: refuse uploads instead of opening a picker.
+                cb.onReceiveValue(null);
+                return true;
+            }
+        });
+        web.setDownloadListener((url, ua, disposition, mime, length) -> toast(getString(R.string.demo_read_only)));
+        setContentView(web);
+        web.loadUrl(DemoMode.DEMO_HOME);
+    }
+
+    private WebResourceResponse demoAsset(Uri uri) {
+        String path = DemoMode.assetPathFor(uri != null ? uri.toString() : null);
+        if (path == null) {
+            return new WebResourceResponse("text/plain", "utf-8", 403, "Forbidden", null, new ByteArrayInputStream(new byte[0]));
+        }
+        try {
+            InputStream in = getAssets().open(path);
+            String mime = DemoMode.mimeTypeFor(path);
+            return new WebResourceResponse(mime, DemoMode.isText(mime) ? "utf-8" : null, in);
+        } catch (IOException e) {
+            return new WebResourceResponse("text/plain", "utf-8", 404, "Not Found", null, new ByteArrayInputStream(new byte[0]));
+        }
+    }
+
+    /** Leave the demo and return to the pairing screen without touching saved pairing data. */
+    private void exitDemo() {
+        if (!demoMode) return;
+        demoMode = false;
+        hideFullVideo();
+        if (web != null) {
+            web.stopLoading();
+            web.destroy();
+            web = null;
+        }
+        showSetup();
+    }
+
     // ---------- full screen video ----------
 
     private void showFullVideo(View view, WebChromeClient.CustomViewCallback done) {
@@ -395,6 +502,7 @@ public class MainActivity extends Activity {
     @Override
     public void onBackPressed() {
         if (fullVideo != null) hideFullVideo();
+        else if (demoMode) exitDemo();
         else if (web != null && web.canGoBack()) web.goBack();
         else super.onBackPressed();
     }
