@@ -88,26 +88,3 @@ Have a Mac? The [`macos`](https://github.com/Saransh-Jainbu/NestNAS/issues?q=is%
 - [Contributing](.github/CONTRIBUTING.md) and [AGENTS.md](AGENTS.md): code layout and rules. `make test && make smoke` must pass.
 
 MIT licensed. The optional AI models are MIT and Apache-2.0.
-
-
-## Android app security notes
-
-The Android client keeps navigation within the paired NestNAS server origin. Links that leave the app are limited to supported web and email schemes, and downloads are restricted to the connected server origin. Download redirects are not followed automatically. The connection confirmation screen also displays the server certificate fingerprint so it can be checked before trusting the connection.
-
-
-### Android validation checklist
-
-When validating an Android client change, check the following independently:
-
-- Build the debug app and run the Android unit tests.
-- Confirm that same-origin links continue to open inside the app.
-- Confirm that unsupported URL schemes and cross-origin downloads are rejected.
-- Confirm that download redirects are not followed.
-- Exercise pairing and certificate-fingerprint confirmation on a real Android device before describing device compatibility as verified.
-
-Automated desktop checks do not replace the real-device checks above.
-
-
-### Test evidence and device compatibility
-
-Report automated build results, unit-test results, static-analysis findings, and physical-device observations as separate evidence. A successful build or unit-test run alone does not establish that installation, pairing, downloads, or navigation work on every Android device. Include the Android version and device model when recording real-device results, and leave untested items explicitly marked as not tested.
