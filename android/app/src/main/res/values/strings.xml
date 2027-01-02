@@ -17,7 +17,7 @@
     <string name="wrong_nas_message">The code you scanned belongs to a different NestNAS than the one at %1$s. Scan the code again on your computer.</string>
     <string name="connect_to_nas_title">Connect to this NAS?</string>
     <string name="replaces_current_nas">This replaces the NAS you use now (%1$s).\n\n</string>
-    <string name="link_asks_to_connect">A link asks NestNAS to connect to %1$s. Only continue if you just scanned the code on your own computer.</string>
+    <string name="link_asks_to_connect">A link asks NestNAS to connect to %1$s. Only continue if you just scanned the code on your own computer.\n\nFingerprint:\n%2$s</string>
     <string name="is_this_your_nas_title">Is this your NAS?</string>
     <string name="check_fingerprint">Check that this fingerprint of %1$s matches the one in Connect &amp; security on your computer:\n\n%2$s</string>
     <string name="it_matches">It matches</string>

@@ -1,6 +1,8 @@
 package io.nestnas.app;
 
 import java.io.UnsupportedEncodingException;
+import java.net.MalformedURLException;
+import java.net.URL;
 import java.net.URLDecoder;
 
 /**
@@ -127,6 +129,30 @@ final class NestAddress {
         }
         if (!hasAddress || address == null || address.trim().isEmpty()) return null;
         return new Link(address, fingerprint);
+    }
+
+    /** Whether two http(s) URLs share scheme, host and port. */
+    static boolean sameOrigin(String url, String base) {
+        try {
+            URL a = new URL(url);
+            URL b = new URL(base);
+            return a.getUserInfo() == null
+                    && a.getProtocol().equalsIgnoreCase(b.getProtocol())
+                    && !a.getHost().isEmpty()
+                    && a.getHost().equalsIgnoreCase(b.getHost())
+                    && port(a) == port(b);
+        } catch (MalformedURLException e) {
+            return false;
+        }
+    }
+
+    private static int port(URL u) {
+        return u.getPort() >= 0 ? u.getPort() : u.getDefaultPort();
+    }
+
+    /** Schemes a dashboard link may hand to another app. */
+    static boolean opensOutside(String scheme) {
+        return "https".equalsIgnoreCase(scheme) || "http".equalsIgnoreCase(scheme) || "mailto".equalsIgnoreCase(scheme);
     }
 
     private static boolean isValidScheme(String scheme) {

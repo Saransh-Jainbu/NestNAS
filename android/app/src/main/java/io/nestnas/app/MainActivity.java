@@ -18,6 +18,7 @@ import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
 import android.webkit.CookieManager;
+import android.webkit.MimeTypeMap;
 import android.webkit.SslErrorHandler;
 import android.webkit.ValueCallback;
 import android.webkit.WebChromeClient;
@@ -40,6 +41,9 @@ import com.google.mlkit.vision.codescanner.GmsBarcodeScannerOptions;
 import com.google.mlkit.vision.codescanner.GmsBarcodeScanning;
 
 import java.security.cert.X509Certificate;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Locale;
 
 /**
  * NestNAS for Android: the NestNAS dashboard in a full-screen view. Pair once by scanning the
@@ -124,7 +128,7 @@ public class MainActivity extends Activity {
                         else if (!ask) save(o, der);
                         else new AlertDialog.Builder(this)
                                 .setTitle(R.string.connect_to_nas_title)
-                                .setMessage((base == null ? "" : getString(R.string.replaces_current_nas, base)) + getString(R.string.link_asks_to_connect, o))
+                                .setMessage((base == null ? "" : getString(R.string.replaces_current_nas, base)) + getString(R.string.link_asks_to_connect, o, Trust.prettyFP(got)))
                                 .setPositiveButton(R.string.connect, (d, w) -> save(o, der))
                                 .setNegativeButton(R.string.cancel, null)
                                 .show();
@@ -282,10 +286,10 @@ public class MainActivity extends Activity {
             @Override
             public boolean shouldOverrideUrlLoading(WebView v, WebResourceRequest r) {
                 Uri u = r.getUrl();
-                Uri b = Uri.parse(base);
-                if (u.getHost() != null && u.getHost().equalsIgnoreCase(b.getHost())) return false;
+                if (NestAddress.sameOrigin(u.toString(), base)) return false;
+                if (!NestAddress.opensOutside(u.getScheme())) return true; // block app and file schemes
                 try {
-                    startActivity(new Intent(Intent.ACTION_VIEW, u));
+                    startActivity(new Intent(Intent.ACTION_VIEW, u).addCategory(Intent.CATEGORY_BROWSABLE));
                 } catch (ActivityNotFoundException e) {
                     toast(getString(R.string.no_app_for_link));
                 }
@@ -317,6 +321,12 @@ public class MainActivity extends Activity {
                 if (fileCallback != null) fileCallback.onReceiveValue(null);
                 fileCallback = cb;
                 Intent i = p.createIntent();
+                // createIntent() may keep only the first accepted type, which would hide videos.
+                String[] types = mimeTypes(p.getAcceptTypes());
+                if (types.length > 1) {
+                    i.setType("*/*");
+                    i.putExtra(Intent.EXTRA_MIME_TYPES, types);
+                }
                 if (p.getMode() == FileChooserParams.MODE_OPEN_MULTIPLE) i.putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true);
                 try {
                     startActivityForResult(i, PICK_FILES);
@@ -329,9 +339,22 @@ public class MainActivity extends Activity {
             }
         });
 
-        web.setDownloadListener((url, ua, disposition, mime, length) -> Downloader.start(this, url, disposition, mime, ca));
+        web.setDownloadListener((url, ua, disposition, mime, length) -> Downloader.start(this, url, base, disposition, mime, ca));
         setContentView(web);
         web.loadUrl(base + "/");
+    }
+
+    /** A file input's accept list ("image/*", ".heic") as MIME types. */
+    private static String[] mimeTypes(String[] accept) {
+        List<String> out = new ArrayList<>();
+        for (String entry : accept) {
+            for (String a : entry.split(",")) {
+                String t = a.trim().toLowerCase(Locale.ROOT);
+                if (t.startsWith(".")) t = MimeTypeMap.getSingleton().getMimeTypeFromExtension(t.substring(1));
+                if (t != null && t.contains("/") && !out.contains(t)) out.add(t);
+            }
+        }
+        return out.toArray(new String[0]);
     }
 
     // ---------- full screen video ----------
